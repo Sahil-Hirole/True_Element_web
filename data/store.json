@@ -1,0 +1,84 @@
+{
+  "sequence": 427,
+  "carts": {
+    "te_mxyuvib1_gevldka6": [
+      {
+        "id": "te-raw-watermelon-seeds",
+        "productId": "te-raw-watermelon-seeds",
+        "name": "Raw Watermelon Seeds",
+        "subtitle": "250g · 32.9g Protein",
+        "unitPrice": 400,
+        "quantity": 1,
+        "imageUrl": "/src/assets/images/prod_watermelon_seeds_1797925059017.jpg",
+        "accentHex": "#b83f4f",
+        "kind": "product",
+        "officialUrl": "https://true-elements.com/collections/high-in-protein"
+      },
+      {
+        "id": "te-raw-pumpkin-seeds",
+        "productId": "te-raw-pumpkin-seeds",
+        "name": "Raw Pumpkin Seeds",
+        "subtitle": "250g · Save vs MRP ₹363",
+        "unitPrice": 325,
+        "quantity": 1,
+        "imageUrl": "/src/assets/images/prod_pumpkin_seeds_1797925059429.jpg",
+        "accentHex": "#3f6a4d",
+        "kind": "product",
+        "officialUrl": "https://true-elements.com/"
+      },
+      {
+        "id": "te-raw-flax-seeds",
+        "productId": "te-raw-flax-seeds",
+        "name": "Raw Flax Seeds",
+        "subtitle": "500g · Omega-3 & fibre",
+        "unitPrice": 250,
+        "quantity": 1,
+        "imageUrl": "/src/assets/images/prod_flax_seeds_1797925061185.jpg",
+        "accentHex": "#7c4d32",
+        "kind": "product",
+        "officialUrl": "https://true-elements.com/collections/high-in-protein"
+      }
+    ],
+    "te_mxyux4rl_bbv9ng8h": [
+      {
+        "id": "te-raw-watermelon-seeds",
+        "productId": "te-raw-watermelon-seeds",
+        "name": "Raw Watermelon Seeds",
+        "subtitle": "250g · 32.9g Protein",
+        "unitPrice": 400,
+        "quantity": 1,
+        "imageUrl": "/src/assets/images/prod_watermelon_seeds_1797925059017.jpg",
+        "accentHex": "#b83f4f",
+        "kind": "product",
+        "officialUrl": "https://true-elements.com/collections/high-in-protein"
+      },
+      {
+        "id": "te-raw-pumpkin-seeds",
+        "productId": "te-raw-pumpkin-seeds",
+        "name": "Raw Pumpkin Seeds",
+        "subtitle": "250g · Save vs MRP ₹363",
+        "unitPrice": 325,
+        "quantity": 1,
+        "imageUrl": "/src/assets/images/prod_pumpkin_seeds_1797925059429.jpg",
+        "accentHex": "#3f6a4d",
+        "kind": "product",
+        "officialUrl": "https://true-elements.com/"
+      },
+      {
+        "id": "te-raw-flax-seeds",
+        "productId": "te-raw-flax-seeds",
+        "name": "Raw Flax Seeds",
+        "subtitle": "500g · Omega-3 & fibre",
+        "unitPrice": 250,
+        "quantity": 1,
+        "imageUrl": "/src/assets/images/prod_flax_seeds_1797925061185.jpg",
+        "accentHex": "#7c4d32",
+        "kind": "product",
+        "officialUrl": "https://true-elements.com/collections/high-in-protein"
+      }
+    ]
+  },
+  "recipes": {},
+  "orders": {},
+  "ordersBySession": {}
+}
