@@ -26,18 +26,22 @@ import {
   fetchRecipes,
   syncCart,
 } from './utils/api.ts';
+import { useMediaManifest } from './utils/mediaStatus.ts';
 import { HeroSlider } from './components/HeroSlider.tsx';
 import { ShakeBuilder } from './components/ShakeBuilder.tsx';
+import { SeeItInTheBowl } from './components/SeeItInTheBowl.tsx';
 import { ProductCatalog } from './components/ProductCatalog.tsx';
-import { StudioLab } from './components/StudioLab.tsx';
-import {
-  MotionPrinciplesLab,
-  type HeroMotionSettings,
-} from './components/MotionPrinciplesLab.tsx';
+import { ProductDetailModal } from './components/ProductDetailModal.tsx';
+import { Intro, Reveal, Ticker, Doorways, Stack, Finale } from './components/Motion.tsx';
+import { Showcase } from './components/Showcase.tsx';
+import { CustomerReviews } from './components/CustomerReviews.tsx';
+import { FitnessFuel } from './components/FitnessFuel.tsx';
+import type { HeroMotionSettings } from './components/MotionPrinciplesLab.tsx';
 import { CartDrawer } from './components/CartDrawer.tsx';
 import { CheckoutModal } from './components/CheckoutModal.tsx';
 import { AccountDrawer } from './components/AccountDrawer.tsx';
 import { CustomCursor } from './components/CustomCursor.tsx';
+import BottomImageTrail from './components/BottomImageTrail.tsx';
 import { Footer } from './components/Footer.tsx';
 
 const THEME_STORAGE_KEY = 'te_theme_v1';
@@ -62,9 +66,11 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [hoverJarColor, setHoverJarColor] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [heroMotion, setHeroMotion] = useState<HeroMotionSettings>({
+  const manifest = useMediaManifest();
+  const [heroMotion] = useState<HeroMotionSettings>({
     enhancedPrinciples: true,
     exaggeration: 1.0,
     timingScale: 1.0,
@@ -122,15 +128,22 @@ export default function App() {
 
   const handleAddProduct = useCallback(
     (product: Product, quantity = 1) => {
+      if (typeof product.price !== 'number') {
+        showToast('Check live pricing on True Elements official store.');
+        return;
+      }
+      const unitPrice = product.price;
       setCart((prev) => {
         const next = upsertCartItem(prev, {
           id: product.id,
           productId: product.id,
           name: product.name,
-          subtitle: `${product.packSize} · ${product.proteinHighlight}`,
-          unitPrice: product.price,
+          subtitle: `${product.packSize}${product.proteinPer100g ? ` · ${product.proteinPer100g}` : ''}`,
+          unitPrice,
           quantity,
-          imageUrl: product.imageUrl,
+          imageUrl: manifest.photos.has(product.id)
+            ? `/products/${product.id}.jpg`
+            : undefined,
           accentHex: product.accentHex,
           kind: 'product',
           officialUrl: product.officialUrl,
@@ -140,7 +153,7 @@ export default function App() {
       });
       showToast(`Added ${product.shortName} to your bag.`);
     },
-    [showToast],
+    [manifest.photos, showToast],
   );
 
   const handleHeroBuyNow = useCallback(
@@ -156,17 +169,23 @@ export default function App() {
 
   const handleAddBundle = useCallback(
     (bundleProducts: Product[]) => {
+      const priced = bundleProducts.filter(
+        (p): p is Product & { price: number } => typeof p.price === 'number',
+      );
+      if (priced.length === 0) return;
       setCart((prev) => {
         let next = prev;
-        bundleProducts.forEach((product) => {
+        priced.forEach((product) => {
           next = upsertCartItem(next, {
             id: product.id,
             productId: product.id,
             name: product.name,
-            subtitle: `${product.packSize} · ${product.proteinHighlight}`,
+            subtitle: `${product.packSize}${product.proteinPer100g ? ` · ${product.proteinPer100g}` : ''}`,
             unitPrice: product.price,
             quantity: 1,
-            imageUrl: product.imageUrl,
+            imageUrl: manifest.photos.has(product.id)
+              ? `/products/${product.id}.jpg`
+              : undefined,
             accentHex: product.accentHex,
             kind: 'product',
             officialUrl: product.officialUrl,
@@ -178,7 +197,7 @@ export default function App() {
       setCartOpen(true);
       showToast('Added recipe ingredients bundle to your bag.');
     },
-    [showToast],
+    [manifest.photos, showToast],
   );
 
   const handleAddCustomParfait = useCallback(
@@ -277,6 +296,8 @@ export default function App() {
     >
       <CustomCursor activeColor={hoverJarColor} />
 
+      <Intro />
+
       <main>
         <HeroSlider
           cartCount={cartCount}
@@ -288,6 +309,23 @@ export default function App() {
           onBuyNow={handleHeroBuyNow}
         />
 
+        <Ticker />
+        <Doorways />
+
+        <Reveal>
+          <FitnessFuel
+            manifest={manifest}
+            onAdd={(p) => handleAddProduct(p, 1)}
+            onSelectProduct={setSelectedProduct}
+          />
+        </Reveal>
+
+        <Stack />
+
+        <Showcase />
+
+        <CustomerReviews />
+
         <ShakeBuilder
           onAddBundle={handleAddBundle}
           onAddCustomParfait={handleAddCustomParfait}
@@ -295,23 +333,36 @@ export default function App() {
           onHoverJarColor={setHoverJarColor}
         />
 
+        <SeeItInTheBowl
+          products={PRODUCTS}
+          manifest={manifest}
+          onSelectProduct={setSelectedProduct}
+          onAddToCart={(p) => handleAddProduct(p, 1)}
+        />
+
         <ProductCatalog
           products={products}
+          manifest={manifest}
           activeCategory={activeCategory}
           loading={catalogLoading}
           onSelectCategory={handleSelectCategory}
+          onSelectProduct={setSelectedProduct}
           onAddToCart={(product) => handleAddProduct(product, 1)}
         />
 
-        <MotionPrinciplesLab
-          heroMotion={heroMotion}
-          onChangeHeroMotion={setHeroMotion}
-        />
+        <Finale />
 
-        <StudioLab />
+        <BottomImageTrail />
       </main>
 
       <Footer />
+
+      <ProductDetailModal
+        product={selectedProduct}
+        manifest={manifest}
+        onClose={() => setSelectedProduct(null)}
+        onAddToCart={(p) => handleAddProduct(p, 1)}
+      />
 
       <CartDrawer
         open={cartOpen}
@@ -320,6 +371,7 @@ export default function App() {
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
         onCheckout={handleOpenCheckout}
+        onAddUpsell={(p) => handleAddProduct(p, 1)}
       />
 
       <CheckoutModal

@@ -1,0 +1,176 @@
+Update this existing app. Apply ONLY the changes below, keep everything else as it is, then fix any build errors.
+
+1. Create src/components/FitnessFuel.tsx with the code at the end of this message.
+2. Apply the diff below to the matching files. Line numbers may differ, so match on the code.
+3. Product images use /src/assets/images/ paths, which break after publishing. If you can move the image files, move them to public/images/ and change the paths in src/data/catalog.ts to /images/. If you cannot move them, leave the paths alone and tell me.
+
+DIFF:
+diff --git a/src/App.tsx b/src/App.tsx
+index 3ca3eee..1d8369b 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -30,9 +30,6 @@ import { HeroSlider } from './components/HeroSlider.tsx';
+ import { ShakeBuilder } from './components/ShakeBuilder.tsx';
+ import { ProductCatalog } from './components/ProductCatalog.tsx';
+-import { StudioLab } from './components/StudioLab.tsx';
+-import {
+-  MotionPrinciplesLab,
+-  type HeroMotionSettings,
+-} from './components/MotionPrinciplesLab.tsx';
++import { FitnessFuel } from './components/FitnessFuel.tsx';
++import type { HeroMotionSettings } from './components/MotionPrinciplesLab.tsx';
+ import { CartDrawer } from './components/CartDrawer.tsx';
+ import { CheckoutModal } from './components/CheckoutModal.tsx';
+@@ -65,5 +62,5 @@ export default function App() {
+   const [hoverJarColor, setHoverJarColor] = useState<string | null>(null);
+   const [toast, setToast] = useState<string | null>(null);
+-  const [heroMotion, setHeroMotion] = useState<HeroMotionSettings>({
++  const [heroMotion] = useState<HeroMotionSettings>({
+     enhancedPrinciples: true,
+     exaggeration: 1.0,
+@@ -289,4 +286,6 @@ export default function App() {
+         />
+ 
++        <FitnessFuel onAdd={(p) => handleAddProduct(p, 1)} />
++
+         <ShakeBuilder
+           onAddBundle={handleAddBundle}
+@@ -304,10 +303,4 @@ export default function App() {
+         />
+ 
+-        <MotionPrinciplesLab
+-          heroMotion={heroMotion}
+-          onChangeHeroMotion={setHeroMotion}
+-        />
+-
+-        <StudioLab />
+       </main>
+ 
+diff --git a/src/components/Footer.tsx b/src/components/Footer.tsx
+index 04406a5..77453a2 100644
+--- a/src/components/Footer.tsx
++++ b/src/components/Footer.tsx
+@@ -23,9 +23,6 @@ export function Footer() {
+             Protein Shop
+           </a>
+-          <a href="#motion-lab" className="hover:opacity-100 opacity-85 transition-opacity">
+-            Motion Lab
+-          </a>
+-          <a href="#studio-lab" className="hover:opacity-100 opacity-85 transition-opacity">
+-            Studio Lab
++          <a href="#fitness" className="hover:opacity-100 opacity-85 transition-opacity">
++            Fitness Fuel
+           </a>
+           <a
+diff --git a/src/components/HeroSlider.tsx b/src/components/HeroSlider.tsx
+index d734c71..cba13b1 100644
+--- a/src/components/HeroSlider.tsx
++++ b/src/components/HeroSlider.tsx
+@@ -373,6 +373,5 @@ export function HeroSlider({
+     { label: 'Shake Builder', href: '#shake-builder' },
+     { label: 'Protein Shop', href: '#protein-shop' },
+-    { label: 'Motion Lab', href: '#motion-lab' },
+-    { label: 'Studio Lab', href: '#studio-lab' },
++    { label: 'Fitness Fuel', href: '#fitness' },
+   ];
+ 
+@@ -645,9 +644,9 @@ export function HeroSlider({
+             left: 'calc(118 * var(--u))',
+             top: 'calc(112 * var(--u))',
+-            fontSize: 'calc(340 * var(--u))',
++            fontSize: 'calc(270 * var(--u))',
+             transform: 'scaleX(0.835)',
+             transformOrigin: 'left top',
+             color: slide.accentHex,
+-            zIndex: 1,
++            zIndex: 3,
+           }}
+         >
+diff --git a/src/components/ProductArtwork.tsx b/src/components/ProductArtwork.tsx
+index 5542f39..751dd08 100644
+--- a/src/components/ProductArtwork.tsx
++++ b/src/components/ProductArtwork.tsx
+@@ -49,4 +49,15 @@ const ARTWORK_META: Record<
+ export function ProductArtwork({ product }: ProductArtworkProps) {
+   const [imgError, setImgError] = useState(false);
++  // Put an approved brand photo at public/products/<product id>.jpg and it replaces the placeholder art.
++  const [noOfficial, setNoOfficial] = useState(false);
++
++  if (!noOfficial) {
++    return (
++      <div className="relative h-full w-full overflow-hidden bg-white">
++        <img src={`/products/${product.id}.jpg`} alt={product.name} loading="lazy"
++          onError={() => setNoOfficial(true)} className="h-full w-full object-contain p-3" />
++      </div>
++    );
++  }
+ 
+   if (product.artworkVariant === 'photo' && product.imageUrl && !imgError) {
+diff --git a/src/components/ShakeBuilder.tsx b/src/components/ShakeBuilder.tsx
+index cf67a1c..730cf6b 100644
+--- a/src/components/ShakeBuilder.tsx
++++ b/src/components/ShakeBuilder.tsx
+@@ -186,6 +186,6 @@ export function ShakeBuilder({
+       ctx.fillStyle =
+         orderStatus === 'served'
+-          ? 'rgba(168, 58, 90, 0.58)'
+-          : 'rgba(56, 20, 32, 0.54)';
++          ? 'rgba(168, 58, 90, 0.3)'
++          : 'rgba(56, 20, 32, 0.2)';
+       ctx.font = 'italic 400 228px "Instrument Serif", Georgia, serif';
+       ctx.textAlign = 'center';
+@@ -687,5 +687,5 @@ export function ShakeBuilder({
+                 const rad = (angleDeg * Math.PI) / 180;
+                 const radius = 172;
+-                const x = 32 - Math.cos(rad) * radius * 0.88;
++                const x = Math.max(28, 32 - Math.cos(rad) * radius * 0.88);
+                 const y = 210 + Math.sin(rad) * radius;
+ 
+
+NEW FILE src/components/FitnessFuel.tsx:
+import { useState } from 'react';
+import { PRODUCTS, type Product } from '../data/catalog.ts';
+import { ProductArtwork } from './ProductArtwork.tsx';
+
+const GOALS = [
+  { label: 'Before the gym', tip: 'Oats make an easy carbohydrate base.', cats: ['Oats'] },
+  { label: 'After the gym', tip: 'Build a bowl around muesli and add curd, yogurt or milk.', cats: ['High Protein Muesli'] },
+  { label: 'Add more protein', tip: 'Sprinkle seeds on bowls, oats or smoothies.', cats: ['Super Seeds'] },
+];
+
+export function FitnessFuel({ onAdd }: { onAdd: (p: Product) => void }) {
+  const [goal, setGoal] = useState(1);
+  const picks = PRODUCTS.filter((p) => GOALS[goal].cats.includes(p.category)).slice(0, 3);
+  return (
+    <section id="fitness" className="bg-[#1e1619] px-5 py-16 text-white md:px-10">
+      <div className="mx-auto max-w-6xl">
+        <h2 className="text-3xl font-bold md:text-5xl">Fuel your training</h2>
+        <p className="mt-2 text-white/80">Choose your moment and add your pick to the bag.</p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          {GOALS.map((g, i) => (
+            <button key={g.label} type="button" aria-pressed={i === goal} onClick={() => setGoal(i)}
+              className={`cursor-pointer rounded-full border px-5 py-3 font-semibold ${i === goal ? 'bg-white text-[#1e1619]' : 'border-white/40'}`}>
+              {g.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-4">{GOALS[goal].tip}</p>
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {picks.map((p) => (
+            <article key={p.id} className="overflow-hidden rounded-3xl bg-white text-[#1e1619]">
+              <div className="aspect-[4/3]"><ProductArtwork product={p} /></div>
+              <div className="p-5">
+                <h3 className="font-bold">{p.name}</h3>
+                <p className="text-sm">{p.packSize} · {p.proteinHighlight}</p>
+                <button type="button" onClick={() => onAdd(p)}
+                  className="mt-4 w-full cursor-pointer rounded-full bg-[#a83a5a] py-3 font-semibold text-white">
+                  Add to bag · ₹{p.price}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

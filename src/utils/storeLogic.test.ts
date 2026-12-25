@@ -78,9 +78,9 @@ test('free shipping threshold applies at ₹399', () => {
 });
 
 test('filterProductsByCategory returns expected catalog subsets', () => {
-  assert.equal(filterProductsByCategory(PRODUCTS, 'All').length, 11);
-  assert.equal(filterProductsByCategory(PRODUCTS, 'High Protein Muesli').length, 2);
-  assert.equal(filterProductsByCategory(PRODUCTS, 'Oats').length, 4);
+  assert.equal(filterProductsByCategory(PRODUCTS, 'All').length, 13);
+  assert.equal(filterProductsByCategory(PRODUCTS, 'High Protein Muesli').length, 3);
+  assert.equal(filterProductsByCategory(PRODUCTS, 'Oats').length, 5);
   assert.equal(filterProductsByCategory(PRODUCTS, 'Super Seeds').length, 4);
   assert.equal(filterProductsByCategory(PRODUCTS, 'Granola').length, 1);
 });

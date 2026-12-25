@@ -76,6 +76,33 @@
         "kind": "product",
         "officialUrl": "https://true-elements.com/collections/high-in-protein"
       }
+    ],
+    "te_my1c3y0a_j29la9a6": [
+      {
+        "id": "te-super-oats-dark-choco",
+        "productId": "te-super-oats-dark-choco",
+        "name": "Super Oats Dark Chocolate",
+        "subtitle": "400g · Protein-rich breakfast",
+        "unitPrice": 310,
+        "quantity": 1,
+        "imageUrl": "/images/prod_super_oats_1797923497869.jpg",
+        "accentHex": "#b86c43",
+        "kind": "product",
+        "officialUrl": "https://true-elements.com/collections/high-in-protein"
+      }
+    ],
+    "te_my2lvq0b_yg3l4g5f": [
+      {
+        "id": "te-hp-muesli-dark-choco",
+        "productId": "te-hp-muesli-dark-choco",
+        "name": "High Protein Muesli - Dark Chocolate",
+        "subtitle": "400g · 28g protein per 100g",
+        "unitPrice": 370,
+        "quantity": 1,
+        "accentHex": "#4b2d23",
+        "kind": "product",
+        "officialUrl": "https://true-elements.com/products/high-protein-muesli-dark-chocolate-400g"
+      }
     ]
   },
   "recipes": {},

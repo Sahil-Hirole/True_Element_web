@@ -22,11 +22,8 @@ export function Footer() {
           <a href="#protein-shop" className="hover:opacity-100 opacity-85 transition-opacity">
             Protein Shop
           </a>
-          <a href="#motion-lab" className="hover:opacity-100 opacity-85 transition-opacity">
-            Motion Lab
-          </a>
-          <a href="#studio-lab" className="hover:opacity-100 opacity-85 transition-opacity">
-            Studio Lab
+          <a href="#fitness" className="hover:opacity-100 opacity-85 transition-opacity">
+            Fitness Fuel
           </a>
           <a
             href="https://true-elements.com/"

@@ -371,9 +371,11 @@ export function HeroSlider({
   }> = [
     { label: 'Bowls', href: '#hero', action: () => go(1) },
     { label: 'Shake Builder', href: '#shake-builder' },
+    { label: 'See in Bowl', href: '#see-in-bowl' },
+    { label: 'Reviews', href: '#reviews' },
     { label: 'Protein Shop', href: '#protein-shop' },
-    { label: 'Motion Lab', href: '#motion-lab' },
-    { label: 'Studio Lab', href: '#studio-lab' },
+    { label: 'Fuel Moments', href: '#fitness' },
+    { label: 'FAQ', href: '#faq' },
   ];
 
   const handleThemePick = (themeId: StoreThemeId) => {
@@ -439,7 +441,7 @@ export function HeroSlider({
 
         <nav
           aria-label="Primary"
-          className="hidden lg:flex items-center gap-7 text-[14px] font-medium tracking-[0.01em]"
+          className="hidden lg:flex items-center gap-5 xl:gap-7 text-[14px] font-medium tracking-[0.01em]"
         >
           {navLinks.map((link, idx) => (
             <a
@@ -644,11 +646,11 @@ export function HeroSlider({
           style={{
             left: 'calc(118 * var(--u))',
             top: 'calc(112 * var(--u))',
-            fontSize: 'calc(340 * var(--u))',
+            fontSize: 'calc(270 * var(--u))',
             transform: 'scaleX(0.835)',
             transformOrigin: 'left top',
             color: slide.accentHex,
-            zIndex: 1,
+            zIndex: 3,
           }}
         >
           TRUE

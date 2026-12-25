@@ -377,8 +377,13 @@ export function buildCustomShakePlan(
   if (booster.productId) {
     productIds.add(booster.productId);
   }
-  const bundleProducts = allProducts.filter((p) => productIds.has(p.id));
-  const bundleTotalINR = bundleProducts.reduce((sum, p) => sum + p.price, 0);
+  const bundleProducts = allProducts.filter(
+    (p) => productIds.has(p.id) && typeof p.price === 'number',
+  );
+  const bundleTotalINR = bundleProducts.reduce(
+    (sum, p) => sum + (p.price ?? 0),
+    0,
+  );
 
   const ingredients: RecipeIngredientRow[] = [
     ...recipe.coreIngredients,

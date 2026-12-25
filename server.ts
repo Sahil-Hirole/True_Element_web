@@ -133,7 +133,7 @@ function normalizeCartItem(raw: unknown): CartItem | null {
 
   const productId = typeof obj.productId === 'string' ? obj.productId : typeof obj.id === 'string' ? obj.id : '';
   const product = productMap.get(productId);
-  if (!product) return null;
+  if (!product || typeof product.price !== 'number') return null;
 
   return {
     id: product.id,
@@ -159,6 +159,22 @@ async function startServer(): Promise<void> {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true, geminiConfigured: hasGeminiKey() });
+  });
+
+  app.get('/api/media-manifest', (_req: Request, res: Response) => {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    const productsDir = path.resolve(publicDir, 'products');
+    const videosDir = path.resolve(publicDir, 'videos');
+    const safeList = (dir: string, ext: string): string[] => {
+      if (!dir.startsWith(publicDir + path.sep) || !fs.existsSync(dir)) return [];
+      return fs
+        .readdirSync(dir)
+        .filter((f) => f.endsWith(ext) && !f.startsWith('.'));
+    };
+    res.json({
+      products: safeList(productsDir, '.jpg'),
+      videos: safeList(videosDir, '.mp4'),
+    });
   });
 
   app.post('/api/gemini/svg-layers', async (req: Request, res: Response) => {
@@ -518,20 +534,103 @@ async function startServer(): Promise<void> {
     res.json({ order });
   });
 
+  const publicDir = path.resolve(process.cwd(), 'public');
+  app.use(['/products', '/videos'], (req: Request, res: Response, next) => {
+    const rel = req.originalUrl.split('?')[0].replace(/^\/+/, '');
+    const candidate = path.resolve(publicDir, rel);
+    if (!candidate.startsWith(publicDir + path.sep) || !fs.existsSync(candidate)) {
+      res.status(404).end();
+      return;
+    }
+    next();
+  });
+
   const httpServer = http.createServer(app);
+  attachLiveWebSockets(httpServer);
 
   if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        allowedHosts: true,
-        hmr: process.env.DISABLE_HMR !== 'true' ? { server: httpServer } : false,
-        ws: { server: httpServer },
-      },
-      appType: 'spa',
+    const disableHmr = process.env.DISABLE_HMR === 'true';
+
+    if (disableHmr) {
+      app.get('/@vite/client', (_req: Request, res: Response) => {
+        res.type('application/javascript').send(`
+const sheetsMap = new Map();
+if ('document' in globalThis) {
+  document.querySelectorAll('style[data-vite-dev-id]').forEach((el) => {
+    sheetsMap.set(el.getAttribute('data-vite-dev-id'), el);
+  });
+}
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    style.textContent = content;
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  } else if (style.textContent !== content) {
+    style.textContent = content;
+  }
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    style.remove();
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  const noop = () => {};
+  return {
+    data: {},
+    accept: noop,
+    acceptExports: noop,
+    dispose: noop,
+    prune: noop,
+    invalidate: noop,
+    decline: noop,
+    on: noop,
+    off: noop,
+    send: noop,
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (url[0] !== '.' && url[0] !== '/') return url;
+  const pathname = url.replace(/[?#].*$/, '');
+  const { search, hash } = new URL(url, 'http://vite.dev');
+  return \`\${pathname}?\${queryToInject}\${search ? '&' + search.slice(1) : ''}\${hash || ''}\`;
+}
+export class ErrorOverlay extends HTMLElement {}
+`);
+      });
+    }
+
+    const vitePromise = import('vite').then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: {
+          middlewareMode: true,
+          allowedHosts: true,
+          hmr: !disableHmr,
+          ws: disableHmr ? false : { server: httpServer },
+        },
+        appType: 'spa',
+      }),
+    );
+
+    vitePromise.catch((err) => {
+      console.error('Failed to initialize Vite middleware:', err);
+      process.exit(1);
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      try {
+        const vite = await vitePromise;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
@@ -540,10 +639,25 @@ async function startServer(): Promise<void> {
     });
   }
 
-  attachLiveWebSockets(httpServer);
+  const readCliFlag = (flag: string): string | undefined => {
+    const idx = process.argv.indexOf(flag);
+    if (idx !== -1 && idx + 1 < process.argv.length) {
+      return process.argv[idx + 1];
+    }
+    const eqPrefix = `${flag}=`;
+    const eqArg = process.argv.find((arg) => arg.startsWith(eqPrefix));
+    return eqArg ? eqArg.slice(eqPrefix.length) : undefined;
+  };
 
-  const port = Number(process.env.PORT) || 3000;
-  httpServer.listen(port, '0.0.0.0', () => {
+  const port = Number(readCliFlag('--port') || process.env.PORT) || 3000;
+  const host = readCliFlag('--host') || process.env.HOST || '0.0.0.0';
+
+  httpServer.on('error', (err) => {
+    console.error(`HTTP server error on ${host}:${port}:`, err);
+    process.exit(1);
+  });
+
+  httpServer.listen(port, host, () => {
     console.log(`True Elements server listening on http://localhost:${port}`);
   });
 }

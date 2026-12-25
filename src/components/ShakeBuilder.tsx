@@ -180,13 +180,13 @@ export function ShakeBuilder({
     const draw = () => {
       ctx.clearRect(0, 0, W, H);
 
-      // 1. Crisp outer word outside the jar body
+      // 1. Very faint outer word behind the glass jar so it never competes with the jar
       ctx.save();
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle =
         orderStatus === 'served'
-          ? 'rgba(168, 58, 90, 0.58)'
-          : 'rgba(56, 20, 32, 0.54)';
+          ? 'rgba(168, 58, 90, 0.14)'
+          : 'rgba(56, 20, 32, 0.09)';
       ctx.font = 'italic 400 228px "Instrument Serif", Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -198,8 +198,7 @@ export function ShakeBuilder({
       ctx.fill();
       ctx.restore();
 
-      // 2. Crystal-clear glass refraction pass strictly on the typography inside the jar
-      // (no milky white fill over the jar so the photographed glass reflections stay 100% clear)
+      // 2. Soft glass refraction pass strictly on the typography inside the jar
       ctx.save();
       traceJarSilhouette();
       ctx.clip();
@@ -212,11 +211,10 @@ export function ShakeBuilder({
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      // Subtle white specular edge highlight on the refracted glyphs
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      // Delicate specular edge highlight on the refracted glyphs
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
       ctx.fillText(behindWord, textCenterX + 1.2, textCenterY + 1.2);
 
-      // Occlude behind opaque parfait ingredients as steps fill upward; keep empty jar crystal clear
       const fillTopY =
         completedSteps === 0 && !isPlaying
           ? H * 0.84
@@ -225,14 +223,14 @@ export function ShakeBuilder({
       const glassTextGrad = ctx.createLinearGradient(0, H * 0.31, 0, Math.max(H * 0.48, fillTopY));
       const baseInk =
         orderStatus === 'served' ? '168, 58, 90' : '56, 20, 32';
-      glassTextGrad.addColorStop(0, `rgba(${baseInk}, 0.44)`);
+      glassTextGrad.addColorStop(0, `rgba(${baseInk}, 0.15)`);
       glassTextGrad.addColorStop(
         0.65,
-        `rgba(${baseInk}, ${completedSteps === 0 ? 0.38 : 0.28})`,
+        `rgba(${baseInk}, ${completedSteps === 0 ? 0.11 : 0.07})`,
       );
       glassTextGrad.addColorStop(
         1,
-        `rgba(${baseInk}, ${completedSteps === 0 ? 0.32 : 0.04})`,
+        `rgba(${baseInk}, ${completedSteps === 0 ? 0.08 : 0.02})`,
       );
       ctx.fillStyle = glassTextGrad;
       ctx.fillText(behindWord, textCenterX, textCenterY);
@@ -413,12 +411,12 @@ export function ShakeBuilder({
       data-completed-steps={completedSteps}
       data-order-status={orderStatus}
       aria-label="Interactive 7-Step Protein Parfait and Shake Builder"
-      className="relative min-h-[100svh] w-full overflow-hidden text-[#1e1619]"
+      className="relative flex min-h-[100svh] w-full flex-col overflow-hidden text-[#1e1619]"
       style={{ backgroundColor: '#e4c3c8' }}
     >
       {/* Top Builder Header Bar */}
-      <div className="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#1e1619]/10 px-4 py-3 md:px-8 md:py-4">
-        <div className="flex items-center gap-4">
+      <div className="relative z-30 flex flex-wrap items-center justify-between gap-2.5 border-b border-[#1e1619]/10 px-4 py-3 md:px-8 md:py-4">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
           <BrandLogo color="#2d1720" compact />
           <div className="flex items-center rounded-full border border-[#1e1619]/15 bg-white/50 p-0.5 backdrop-blur-sm">
             <button
@@ -533,7 +531,7 @@ export function ShakeBuilder({
 
       {/* Mode 1: Interactive 7-Step Protein Parfait Chained-Video Stage */}
       {mode === 'parfait' ? (
-        <div className="relative h-[calc(100svh-68px)] min-h-[540px] w-full overflow-hidden">
+        <div className="relative w-full flex-1 min-h-[500px] overflow-hidden">
           {/* Centered 16:9 Stage with Camera Zoom Finale */}
           <div className="builder-stage-wrap">
             <div
@@ -611,7 +609,7 @@ export function ShakeBuilder({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 z-[4] h-full w-full transition-opacity duration-700"
                 style={{
-                  opacity: completedSteps === 0 && orderStatus !== 'served' ? 0.92 : 1,
+                  opacity: completedSteps === 0 && orderStatus !== 'served' ? 0.78 : 0.85,
                 }}
               />
 
@@ -655,23 +653,23 @@ export function ShakeBuilder({
             </div>
           </div>
 
-          {/* Left Semicircle Arc Stepper (Desktop) */}
+          {/* Left Semicircle Arc Stepper (Desktop — all 7 buttons strictly on screen) */}
           <div
             aria-label="Parfait ingredients"
-            className="pointer-events-none absolute left-0 top-1/2 z-20 hidden -translate-y-1/2 lg:block"
+            className="pointer-events-none absolute left-2 top-1/2 z-20 hidden -translate-y-1/2 lg:block"
           >
-            <div className="relative h-[420px] w-[220px]">
+            <div className="relative h-[420px] w-[230px]">
               {/* Thin semicircle guide */}
               <svg
-                width="220"
+                width="230"
                 height="420"
-                viewBox="0 0 220 420"
+                viewBox="0 0 230 420"
                 fill="none"
                 aria-hidden="true"
                 className="absolute inset-0"
               >
                 <path
-                  d="M 10 20 A 190 190 0 0 1 10 400"
+                  d="M 24 24 A 186 186 0 0 1 24 396"
                   stroke="rgba(30,22,25,0.22)"
                   strokeWidth="1"
                 />
@@ -681,18 +679,17 @@ export function ShakeBuilder({
                 const Icon = STEP_ICONS[i];
                 const isNext = i === nextStepIdx;
                 const isDone = i < completedSteps;
-                // 18° spacing centered so active step rests near 155° on the arc
-                const anchor = nextStepIdx ?? 6;
-                const angleDeg = 155 + (i - anchor) * 18;
+                // Spread all 7 buttons symmetrically (-54deg to +54deg) so none ever clip off screen
+                const angleDeg = -54 + i * 18;
                 const rad = (angleDeg * Math.PI) / 180;
-                const radius = 172;
-                const x = 32 - Math.cos(rad) * radius * 0.88;
-                const y = 210 + Math.sin(rad) * radius;
+                const x = 24 + Math.cos(rad) * 148;
+                const y = 210 + Math.sin(rad) * 166;
 
                 return (
                   <button
                     key={step.code}
                     type="button"
+                    data-testid={`builder-arc-btn-${step.code}`}
                     onClick={() => {
                       if (i === completedSteps && !isPlaying) playStep(i);
                     }}
@@ -704,7 +701,7 @@ export function ShakeBuilder({
                           ? 'border-[#1e1619]/35 bg-white/85 text-[#a83a5a]'
                           : 'border-[#1e1619]/15 bg-white/45 text-[#1e1619]/55 hover:bg-white/75'
                     }`}
-                    style={{ left: `${x}px`, top: `${y}px` }}
+                    style={{ left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px` }}
                     title={`${step.name} · ${step.amount}`}
                   >
                     {isDone ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
@@ -856,7 +853,7 @@ export function ShakeBuilder({
           <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 px-4 pb-5">
             <div
               aria-label="Parfait layer steps"
-              className="flex items-center gap-2 overflow-x-auto pb-1 lg:hidden"
+              className="flex max-w-full flex-wrap items-center justify-center gap-2 pb-1 lg:hidden"
             >
               {BUILDER_STEPS.map((step, i) => {
                 const Icon = STEP_ICONS[i];
@@ -866,11 +863,12 @@ export function ShakeBuilder({
                   <button
                     key={step.code}
                     type="button"
+                    data-testid={`builder-mobile-btn-${step.code}`}
                     onClick={() => {
                       if (i === completedSteps && !isPlaying) playStep(i);
                     }}
                     aria-label={`Step ${step.code}: ${step.name}`}
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer ${
                       isNext
                         ? 'border-[#a83a5a] bg-[#a83a5a] text-white'
                         : isDone
@@ -1220,7 +1218,7 @@ export function ShakeBuilder({
                     <li key={p.id} className="flex items-center justify-between gap-3">
                       <span className="truncate">{p.name} ({p.packSize})</span>
                       <span className="font-mono-tech shrink-0 text-[#ffd3df]">
-                        {formatINR(p.price)}
+                        {typeof p.price === 'number' ? formatINR(p.price) : 'Official site'}
                       </span>
                     </li>
                   ))}

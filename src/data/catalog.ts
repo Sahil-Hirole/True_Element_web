@@ -5,15 +5,20 @@ export type ProductCategory =
   | 'Super Seeds'
   | 'Granola';
 
+export type BestForTag = 'Breakfast' | 'Gym' | 'Topping';
+
 export interface Product {
   id: string;
   name: string;
   shortName: string;
   category: Exclude<ProductCategory, 'All'>;
   packSize: string;
+  oneLiner: string;
+  proteinPer100g?: string;
   proteinHighlight: string;
-  price: number;
+  price?: number;
   mrp?: number;
+  bestFor: BestForTag;
   officialUrl: string;
   imageUrl?: string;
   imageCropClass?: string;
@@ -26,6 +31,10 @@ export interface Product {
     | 'flax-seeds';
   accentHex: string;
   description: string;
+  whatsInside?: string;
+  howToEat?: string;
+  allergens?: string;
+  isCoreShowcase?: boolean;
 }
 
 export interface HeroSlide {
@@ -75,7 +84,7 @@ export const FREE_SHIPPING_THRESHOLD = 399;
 export const STANDARD_SHIPPING_FEE = 49;
 
 export const HERO_SPRITE_URL =
-  'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_020356_0c1f1f62-b6fd-48a9-9a0b-ac9d3fa08718.png&w=2600&q=85';
+  'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_020356_0c1f1f62-b6fd-48a1-9a0b-ac9d3fa08718.png&w=2600&q=85';
 
 export const PRODUCT_CATEGORIES: ProductCategory[] = [
   'All',
@@ -87,34 +96,82 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
 
 export const PRODUCTS: Product[] = [
   {
-    id: 'te-hp-muesli-dark-choco',
-    name: 'High Protein Muesli - Dark Chocolate',
-    shortName: 'HP Muesli Dark Choco',
-    category: 'High Protein Muesli',
-    packSize: '400g',
-    proteinHighlight: 'Plant-based protein',
-    price: 370,
-    officialUrl: 'https://true-elements.com/',
-    imageUrl: '/src/assets/images/prod_muesli_choco_1797923497053.jpg',
-    artworkVariant: 'photo',
-    accentHex: '#4b2d23',
-    description:
-      'Whole-grain rolled oats tossed with rich dark cocoa, roasted almonds, and clean plant protein clusters.',
-  },
-  {
     id: 'te-hp-muesli-fruits',
     name: 'High Protein Muesli - Fruits, Nut & Seeds',
     shortName: 'HP Muesli Fruits & Nuts',
     category: 'High Protein Muesli',
     packSize: '400g',
-    proteinHighlight: 'Highest protein muesli',
+    oneLiner: 'Crunchy breakfast muesli with fruits, nuts, and seeds',
+    proteinPer100g: '26g protein per 100g',
+    proteinHighlight: '26g protein per 100g',
     price: 370,
-    officialUrl: 'https://true-elements.com/',
-    imageUrl: '/src/assets/images/prod_muesli_fruits_1797923497685.jpg',
+    bestFor: 'Breakfast',
+    officialUrl: 'https://true-elements.com/products/high-protein-muesli-fruits-nut-seeds-400g',
     artworkVariant: 'photo',
     accentHex: '#9e2e4f',
-    description:
-      'Crunchy muesli blended with dried cranberries, toasted pumpkin seeds, almonds, and zero refined sugar.',
+    description: 'Crunchy breakfast muesli with fruits, nuts, and seeds.',
+    whatsInside:
+      'Rolled oats, soy protein, almonds, dried fruits, pumpkin seeds, and chia seeds (no whey).',
+    howToEat: 'Serve with cold or warm milk, curd, or Greek yogurt.',
+    allergens: 'Contains soy, almonds, and oats (per front pack).',
+    isCoreShowcase: true,
+  },
+  {
+    id: 'te-hp-muesli-dark-choco',
+    name: 'High Protein Muesli - Dark Chocolate',
+    shortName: 'HP Muesli Dark Choco',
+    category: 'High Protein Muesli',
+    packSize: '400g',
+    oneLiner: 'Crunchy dark chocolate breakfast muesli with almonds and pumpkin seeds',
+    proteinPer100g: '28g protein per 100g',
+    proteinHighlight: '28g protein per 100g',
+    price: 370,
+    bestFor: 'Breakfast',
+    officialUrl: 'https://true-elements.com/products/high-protein-muesli-dark-chocolate-400g',
+    artworkVariant: 'photo',
+    accentHex: '#4b2d23',
+    description: 'Crunchy dark chocolate breakfast muesli with almonds and pumpkin seeds.',
+    whatsInside:
+      'Rolled oats, dark chocolate, soy protein, pumpkin seeds, and almonds (no whey).',
+    howToEat: 'Pour chilled milk or yogurt over a bowl for a crisp cocoa breakfast.',
+    allergens: 'Contains soy, almonds, and oats (per front pack).',
+    isCoreShowcase: true,
+  },
+  {
+    id: 'te-protein-muesli',
+    name: 'Power-packed Protein Muesli',
+    shortName: 'Power Protein Muesli',
+    category: 'High Protein Muesli',
+    packSize: '400g',
+    oneLiner: 'Crunchy whole-grain breakfast muesli fortified with soy protein',
+    proteinPer100g: '24g protein per 100g',
+    proteinHighlight: '24g protein per 100g',
+    bestFor: 'Breakfast',
+    officialUrl: 'https://true-elements.com/products/super-muesli-400gm',
+    artworkVariant: 'photo',
+    accentHex: '#7d2f4b',
+    description: 'Crunchy whole-grain breakfast muesli fortified with soy protein.',
+    whatsInside: 'Whole-grain cereal blend and soy protein (upload back label for full list).',
+    howToEat: 'Enjoy with milk, curd, or yogurt as a morning bowl.',
+    allergens: 'Contains soy protein.',
+    isCoreShowcase: true,
+  },
+  {
+    id: 'te-hp-oats',
+    name: '28g High Protein Oats',
+    shortName: '28g High Protein Oats',
+    category: 'Oats',
+    packSize: '400g',
+    oneLiner: 'High-protein rolled oats built for post-workout bowls and smoothies',
+    proteinPer100g: '28g protein per 100g',
+    proteinHighlight: '28g protein per 100g',
+    bestFor: 'Gym',
+    officialUrl: 'https://true-elements.com/collections/new-launches',
+    artworkVariant: 'photo',
+    accentHex: '#8d5b34',
+    description: 'High-protein rolled oats built for post-workout bowls and smoothies.',
+    howToEat: 'Cook with milk or water, soak overnight, or blend into shakes.',
+    isCoreShowcase: true,
   },
   {
     id: 'te-7-in-1-super-seeds',
@@ -122,15 +179,21 @@ export const PRODUCTS: Product[] = [
     shortName: '7 in 1 Super Seeds',
     category: 'Super Seeds',
     packSize: '500g',
-    proteinHighlight: '28.1g Protein',
+    oneLiner: 'Seven-seed topping mix of chia, flax, pumpkin, sunflower, and watermelon seeds',
+    proteinPer100g: '28.1g protein per 100g',
+    proteinHighlight: '28.1g protein per 100g',
     price: 581,
-    officialUrl: 'https://true-elements.com/collections/high-in-protein',
-    imageUrl: '/src/assets/images/prod_super_seeds_1797923499112.jpg',
-    imageCropClass: 'object-[86%_62%] scale-[1.88] origin-[86%_62%]',
+    bestFor: 'Topping',
+    officialUrl: 'https://true-elements.com/collections/high-protein',
     artworkVariant: 'photo',
     accentHex: '#6c5a99',
     description:
-      'Seven nutrient-dense seeds—chia, flax, pumpkin, sunflower, watermelon, sesame, and muskmelon—lightly roasted for daily crunch.',
+      'Seven-seed mix of chia, flax, pumpkin, sunflower, watermelon, sesame, and muskmelon seeds.',
+    whatsInside:
+      'Chia seeds, flax seeds, pumpkin seeds, sunflower seeds, watermelon seeds, sesame seeds, and muskmelon seeds.',
+    howToEat: 'Sprinkle 1–2 tbsp onto yogurt parfaits, oats, smoothies, or salads.',
+    allergens: 'Contains sesame seeds.',
+    isCoreShowcase: true,
   },
   {
     id: 'te-raw-watermelon-seeds',
@@ -138,14 +201,17 @@ export const PRODUCTS: Product[] = [
     shortName: 'Watermelon Seeds',
     category: 'Super Seeds',
     packSize: '250g',
-    proteinHighlight: '32.9g Protein',
+    oneLiner: 'Unroasted shelled watermelon seed kernels for shakes and bowls',
+    proteinPer100g: '32.9g protein per 100g',
+    proteinHighlight: '32.9g protein per 100g',
     price: 400,
+    bestFor: 'Topping',
     officialUrl: 'https://true-elements.com/collections/high-in-protein',
-    imageUrl: '/src/assets/images/prod_watermelon_seeds_1797925059017.jpg',
-    artworkVariant: 'photo',
+    artworkVariant: 'watermelon-seeds',
     accentHex: '#b83f4f',
-    description:
-      'Single-ingredient raw watermelon kernels delivering magnesium, zinc, and 32.9g plant protein per 100g.',
+    description: 'Single-ingredient raw watermelon kernels delivering 32.9g protein per 100g.',
+    whatsInside: '100% raw watermelon seed kernels.',
+    howToEat: 'Snack plain, soak before blending into shakes, or scatter over bowls.',
   },
   {
     id: 'te-super-oats-dark-choco',
@@ -153,14 +219,15 @@ export const PRODUCTS: Product[] = [
     shortName: 'Super Oats Choco',
     category: 'Oats',
     packSize: '400g',
-    proteinHighlight: 'Protein-rich breakfast',
+    oneLiner: 'Whole-grain cocoa oats blended with super seeds for breakfast',
+    proteinHighlight: '400g pack',
     price: 310,
+    bestFor: 'Breakfast',
     officialUrl: 'https://true-elements.com/collections/high-in-protein',
-    imageUrl: '/src/assets/images/prod_super_oats_1797923497869.jpg',
     artworkVariant: 'photo',
     accentHex: '#b86c43',
-    description:
-      'Creamy whole-grain oats enriched with cocoa powder, super seeds, and slow-release carbs for morning energy.',
+    description: 'Whole-grain rolled oats with dark cocoa and super seeds.',
+    howToEat: 'Simmer in milk or blend into cold chocolate oat shakes.',
   },
   {
     id: 'te-savoury-oats-asia',
@@ -168,14 +235,16 @@ export const PRODUCTS: Product[] = [
     shortName: 'Savoury Oats Asia',
     category: 'Oats',
     packSize: '380g',
-    proteinHighlight: 'Savoury protein meal',
+    oneLiner: 'Spiced savoury oats with dehydrated vegetables and toasted sesame',
+    proteinHighlight: '380g pack',
     price: 349,
+    bestFor: 'Gym',
     officialUrl: 'https://true-elements.com/collections/high-in-protein',
-    imageUrl: '/src/assets/images/prod_savoury_oats_1797925059579.jpg',
-    artworkVariant: 'photo',
+    artworkVariant: 'savoury-oats',
     accentHex: '#8d5b34',
-    description:
-      'Ready-in-minutes spiced savoury oats with dehydrated vegetables, toasted sesame, and balanced plant protein.',
+    description: 'Quick-cooking spiced savoury oats with vegetables and sesame.',
+    howToEat: 'Cook in boiling water for 3 minutes and serve warm.',
+    allergens: 'Contains sesame and oats.',
   },
   {
     id: 'te-raw-pumpkin-seeds',
@@ -183,15 +252,17 @@ export const PRODUCTS: Product[] = [
     shortName: 'Pumpkin Seeds',
     category: 'Super Seeds',
     packSize: '250g',
-    proteinHighlight: 'Save vs MRP ₹363',
+    oneLiner: 'Whole green raw pepitas for crunch on shakes, oats, and salads',
+    proteinHighlight: '250g pack',
     price: 325,
     mrp: 363,
+    bestFor: 'Topping',
     officialUrl: 'https://true-elements.com/',
-    imageUrl: '/src/assets/images/prod_pumpkin_seeds_1797925059429.jpg',
-    artworkVariant: 'photo',
+    artworkVariant: 'pumpkin-seeds',
     accentHex: '#3f6a4d',
-    description:
-      'AAA-grade green raw pepitas packed with iron, healthy fats, and natural crunch for shakes, salads, and bowls.',
+    description: 'Raw green pumpkin seeds for daily toppings and shakes.',
+    whatsInside: '100% raw green pumpkin seeds.',
+    howToEat: 'Top yogurt bowls, lightly dry-roast, or blend into smoothies.',
   },
   {
     id: 'te-choco-granola',
@@ -199,14 +270,15 @@ export const PRODUCTS: Product[] = [
     shortName: 'Chocolate Granola',
     category: 'Granola',
     packSize: '400g',
-    proteinHighlight: 'Rolled oats, nuts & cocoa',
+    oneLiner: 'Baked rolled oat clusters coated with cocoa and roasted nuts',
+    proteinHighlight: '400g pack',
     price: 260,
+    bestFor: 'Breakfast',
     officialUrl: 'https://true-elements.com/collections/granola',
-    imageUrl: '/src/assets/images/prod_granola_choco_1797923496355.jpg',
     artworkVariant: 'photo',
     accentHex: '#5a3a2c',
-    description:
-      'Slow-baked rolled oat clusters coated in real cocoa and crunchy roasted nuts—ideal for topping yogurt parfaits.',
+    description: 'Slow-baked rolled oat clusters with cocoa and nuts.',
+    howToEat: 'Eat dry as a snack or spoon over chilled milk or curd.',
   },
   {
     id: 'te-rolled-oats',
@@ -214,14 +286,16 @@ export const PRODUCTS: Product[] = [
     shortName: 'Rolled Oats',
     category: 'Oats',
     packSize: '500g',
-    proteinHighlight: 'Shake & bowl base',
+    oneLiner: 'Wholegrain jumbo rolled oats for smoothies, porridge, and overnight jars',
+    proteinHighlight: '500g pack',
     price: 200,
+    bestFor: 'Gym',
     officialUrl: 'https://true-elements.com/collections/high-in-protein',
-    imageUrl: '/src/assets/images/prod_rolled_oats_1797923497883.jpg',
     artworkVariant: 'photo',
     accentHex: '#8d7b5e',
-    description:
-      'Triple-cleaned, 100% wholegrain jumbo rolled oats designed to blend silky-smooth into shakes or overnight bowls.',
+    description: 'Triple-cleaned wholegrain jumbo rolled oats for shakes and bowls.',
+    whatsInside: '100% wholegrain rolled oats.',
+    howToEat: 'Pulse into smoothies, cook with milk, or soak overnight in a jar.',
   },
   {
     id: 'te-steel-cut-oats',
@@ -229,14 +303,16 @@ export const PRODUCTS: Product[] = [
     shortName: 'Steel Cut Oats',
     category: 'Oats',
     packSize: '500g',
-    proteinHighlight: 'High fibre whole grain',
+    oneLiner: 'Hearty cut oat groats for slow-simmered warm breakfast bowls',
+    proteinHighlight: '500g pack',
     price: 200,
+    bestFor: 'Breakfast',
     officialUrl: 'https://true-elements.com/collections/high-in-protein',
-    imageUrl: '/src/assets/images/prod_steel_cut_oats_1797925060085.jpg',
-    artworkVariant: 'photo',
+    artworkVariant: 'steel-cut-oats',
     accentHex: '#7d6847',
-    description:
-      'Minimally processed Irish-style cut groats offering a hearty nutty chew and sustained glycemic release.',
+    description: 'Minimally processed cut oat groats with a nutty chew.',
+    whatsInside: '100% wholegrain steel cut oats.',
+    howToEat: 'Simmer in water or milk until tender and top with fruit and seeds.',
   },
   {
     id: 'te-raw-flax-seeds',
@@ -244,15 +320,16 @@ export const PRODUCTS: Product[] = [
     shortName: 'Raw Flax Seeds',
     category: 'Super Seeds',
     packSize: '500g',
-    proteinHighlight: 'Omega-3 & fibre',
+    oneLiner: 'Whole golden-brown flax seeds for smoothies, curd, and baking',
+    proteinHighlight: '500g pack',
     price: 250,
+    bestFor: 'Topping',
     officialUrl: 'https://true-elements.com/collections/high-in-protein',
-    imageUrl: '/src/assets/images/prod_flax_seeds_1797925061185.jpg',
-    imageCropClass: 'object-[28%_56%] scale-[1.82] origin-[28%_56%]',
-    artworkVariant: 'photo',
+    artworkVariant: 'flax-seeds',
     accentHex: '#7c4d32',
-    description:
-      'Whole golden-brown flax seeds rich in plant Omega-3 ALA fatty acids and soluble dietary fibre.',
+    description: 'Whole raw flax seeds for daily smoothie and bowl toppings.',
+    whatsInside: '100% whole raw flax seeds.',
+    howToEat: 'Grind or sprinkle 1 tablespoon over oats, curd, or juices.',
   },
 ];
 
@@ -267,24 +344,25 @@ export const HERO_SLIDES: HeroSlide[] = [
     subTextHex: 'rgba(255, 232, 240, 0.92)',
     bigCrop: '6.30% 13.19%',
     smallCrop: '6.68% 87.50%',
-    bigImageUrl: '/src/assets/images/hero_overhead_bowl_1797925059995.jpg',
-    bigImagePos: '50% 48%',
-    bigImageSize: '146%',
-    smallImageUrl: '/src/assets/images/prod_muesli_fruits_1797923497685.jpg',
-    smallImagePos: '72% 70%',
-    smallImageSize: '235%',
+    bigImageUrl: HERO_SPRITE_URL,
+    bigImagePos: '6.30% 13.19%',
+    bigImageSize: '389.33% auto',
+    smallImageUrl: HERO_SPRITE_URL,
+    smallImagePos: '6.68% 87.50%',
+    smallImageSize: '389.33% auto',
     productName: 'High Protein Muesli — Fruits, Nut & Seeds',
     packSize: '400g',
     price: 370,
-    macroLine: '400g · Wholegrain oats, cranberries & super seeds',
+    macroLine: '400g · 26g protein per 100g',
     description:
-      'Clean-label Indian protein bowls built from 100% whole grains, roasted seeds, and zero artificial sweeteners.',
-    attributes: ['High Protein', 'No Added Sugar'],
-    officialUrl: 'https://true-elements.com/',
+      'Crunchy breakfast muesli with fruits, nuts, and seeds built for clean daily nutrition.',
+    attributes: ['26g Protein / 100g', 'No Whey'],
+    officialUrl:
+      'https://true-elements.com/products/high-protein-muesli-fruits-nut-seeds-400g',
   },
   {
     id: 's1',
-    productId: 'te-super-oats-dark-choco',
+    productId: 'te-hp-muesli-dark-choco',
     bgHex: '#E8A07A',
     accentHex: '#FFF4EA',
     glowHex: '#F3C1A3',
@@ -292,20 +370,21 @@ export const HERO_SLIDES: HeroSlide[] = [
     subTextHex: 'rgba(43, 22, 12, 0.82)',
     bigCrop: '49.62% 13.32%',
     smallCrop: '49.46% 87.50%',
-    bigImageUrl: '/src/assets/images/prod_super_oats_1797923497869.jpg',
-    bigImagePos: '73% 68%',
-    bigImageSize: '220%',
-    smallImageUrl: '/src/assets/images/prod_rolled_oats_1797923497883.jpg',
-    smallImagePos: '48% 62%',
-    smallImageSize: '225%',
-    productName: 'Super Oats — Dark Chocolate',
+    bigImageUrl: HERO_SPRITE_URL,
+    bigImagePos: '49.62% 13.32%',
+    bigImageSize: '389.33% auto',
+    smallImageUrl: HERO_SPRITE_URL,
+    smallImagePos: '49.46% 87.50%',
+    smallImageSize: '389.33% auto',
+    productName: 'High Protein Muesli — Dark Chocolate',
     packSize: '400g',
-    price: 310,
-    macroLine: '400g · Real cocoa, wholegrain oats & chia',
+    price: 370,
+    macroLine: '400g · 28g protein per 100g',
     description:
-      'Velvety dark chocolate morning oats formulated for steady energy, crisp texture, and everyday protein.',
-    attributes: ['High Protein', 'No Added Sugar'],
-    officialUrl: 'https://true-elements.com/collections/high-in-protein',
+      'Crunchy dark chocolate oat clusters roasted with almonds and pumpkin seeds.',
+    attributes: ['28g Protein / 100g', 'No Whey'],
+    officialUrl:
+      'https://true-elements.com/products/high-protein-muesli-dark-chocolate-400g',
   },
   {
     id: 's2',
@@ -317,20 +396,20 @@ export const HERO_SLIDES: HeroSlide[] = [
     subTextHex: 'rgba(243, 236, 255, 0.92)',
     bigCrop: '93.09% 13.32%',
     smallCrop: '93.01% 87.77%',
-    bigImageUrl: '/src/assets/images/prod_super_seeds_1797923499112.jpg',
-    bigImagePos: '79% 60%',
-    bigImageSize: '240%',
-    smallImageUrl: '/src/assets/images/prod_muesli_choco_1797923497053.jpg',
-    smallImagePos: '72% 72%',
-    smallImageSize: '235%',
+    bigImageUrl: HERO_SPRITE_URL,
+    bigImagePos: '93.09% 13.32%',
+    bigImageSize: '389.33% auto',
+    smallImageUrl: HERO_SPRITE_URL,
+    smallImagePos: '93.01% 87.77%',
+    smallImageSize: '389.33% auto',
     productName: '7 in 1 Super Seeds Mix',
     packSize: '500g',
     price: 581,
-    macroLine: '500g · 28.1g Protein per 100g · Roasted crunch',
+    macroLine: '500g · 28.1g protein per 100g',
     description:
-      'A mineral-rich blend of seven whole seeds crafted to top shakes, Greek yogurt parfaits, and protein bowls.',
-    attributes: ['High Protein', 'No Added Sugar'],
-    officialUrl: 'https://true-elements.com/collections/high-in-protein',
+      'Seven whole seeds roasted for topping Greek yogurt parfaits, oats, and protein bowls.',
+    attributes: ['28.1g Protein / 100g', '7 Super Seeds'],
+    officialUrl: 'https://true-elements.com/collections/high-protein',
   },
 ];
 
@@ -367,7 +446,7 @@ export const BUILDER_STEPS: BuilderStep[] = [
     swatchHex: '#ede6de',
     anatomyTopPct: 68,
     anatomySide: 'right',
-    note: '10g protein strained curd',
+    note: 'Strained yogurt layer',
   },
   {
     index: 2,
@@ -435,7 +514,7 @@ export const BUILDER_STEPS: BuilderStep[] = [
     swatchHex: '#c83e5d',
     anatomyTopPct: 30,
     anatomySide: 'right',
-    note: 'Hand-picked antioxidant crown',
+    note: 'Fresh berry topping',
   },
   {
     index: 6,

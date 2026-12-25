@@ -6,6 +6,7 @@ import {
   getFreeShippingProgress,
   type CartItem,
 } from '../utils/storeLogic.ts';
+import { PRODUCTS, type Product } from '../data/catalog.ts';
 
 interface CartDrawerProps {
   open: boolean;
@@ -14,6 +15,7 @@ interface CartDrawerProps {
   onUpdateQty: (id: string, delta: number) => void;
   onRemoveItem: (id: string) => void;
   onCheckout: () => void;
+  onAddUpsell: (product: Product) => void;
 }
 
 export function CartDrawer({
@@ -23,6 +25,7 @@ export function CartDrawer({
   onUpdateQty,
   onRemoveItem,
   onCheckout,
+  onAddUpsell,
 }: CartDrawerProps) {
   if (!open) return null;
 
@@ -30,6 +33,14 @@ export function CartDrawer({
   const shipping = calculateShipping(subtotal);
   const total = subtotal + shipping;
   const progress = getFreeShippingProgress(subtotal);
+  const upsell = items.length
+    ? PRODUCTS.find(
+        (p) =>
+          p.category === 'Super Seeds' &&
+          typeof p.price === 'number' &&
+          !items.some((i) => i.id === p.id),
+      )
+    : undefined;
 
   return (
     <div
@@ -190,6 +201,15 @@ export function CartDrawer({
         {/* Footer Totals */}
         {items.length > 0 && (
           <div className="border-t border-[#1e1619]/10 bg-white px-6 py-5 space-y-3">
+            {upsell && (
+              <button
+                type="button"
+                onClick={() => onAddUpsell(upsell)}
+                className="mb-3 w-full cursor-pointer rounded-xl border border-dashed border-[#a83a5a] px-3 py-2.5 text-left text-[13px] font-semibold"
+              >
+                Pair it with {upsell.shortName} · +₹{upsell.price}
+              </button>
+            )}
             <div className="flex items-center justify-between text-[13.5px] text-[#1e1619]/70">
               <span>Subtotal</span>
               <span data-testid="cart-subtotal" className="font-mono-tech font-medium text-[#1e1619]">
