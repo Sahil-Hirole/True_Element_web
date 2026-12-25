@@ -25,6 +25,7 @@ import {
   fetchProducts,
   fetchRecipes,
   syncCart,
+  type PublicUser,
 } from './utils/api.ts';
 import { useMediaManifest } from './utils/mediaStatus.ts';
 import { HeroSlider } from './components/HeroSlider.tsx';
@@ -62,6 +63,7 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [recipes, setRecipes] = useState<SavedRecipe[]>([]);
+  const [authUser, setAuthUser] = useState<PublicUser | null>(null);
 
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -271,6 +273,25 @@ export default function App() {
     [handleAddCustomParfait],
   );
 
+  const handleAuthSuccess = useCallback(
+    (user: PublicUser) => {
+      setAuthUser(user);
+      fetchCart().then(setCart).catch(() => {});
+      fetchOrders().then(setOrders).catch(() => {});
+      fetchRecipes().then(setRecipes).catch(() => {});
+      showToast(`Signed in as ${user.fullName}.`);
+    },
+    [showToast],
+  );
+
+  const handleLogout = useCallback(() => {
+    setAuthUser(null);
+    fetchCart().then(setCart).catch(() => {});
+    fetchOrders().then(setOrders).catch(() => {});
+    fetchRecipes().then(setRecipes).catch(() => {});
+    showToast('Signed out.');
+  }, [showToast]);
+
   const cartCount = calculateCartCount(cart);
   const theme = STORE_THEMES[activeTheme];
   const themeVars = {
@@ -383,10 +404,13 @@ export default function App() {
 
       <AccountDrawer
         open={accountOpen}
+        authUser={authUser}
         orders={orders}
         recipes={recipes}
         onClose={() => setAccountOpen(false)}
         onAddRecipeToCart={handleAddRecipeToCart}
+        onAuthSuccess={handleAuthSuccess}
+        onLogout={handleLogout}
       />
 
       {toast && (

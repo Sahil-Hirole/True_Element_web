@@ -1,7 +1,45 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import express, { type Request, type Response } from 'express';
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
+import {
+  extractBearerToken,
+  generatePasswordResetToken,
+  GENERIC_ACCOUNT_NOTICE,
+  GENERIC_SERVER_ERROR_MSG,
+  hashPassword,
+  hashResetToken,
+  INVALID_CREDENTIALS_MSG,
+  sanitizeUser,
+  signAuthToken,
+  verifyAuthToken,
+  verifyPassword,
+  type PasswordResetRecord,
+  type StoredUser,
+} from './server/auth.ts';
+import {
+  forgotPasswordRateLimiter,
+  loginRateLimiter,
+  registerRateLimiter,
+  resetPasswordRateLimiter,
+} from './server/rateLimit.ts';
+import {
+  cartItemPayloadSchema,
+  cartPatchSchema,
+  cartSyncSchema,
+  forgotPasswordSchema,
+  formatZodError,
+  loginSchema,
+  orderSubmissionSchema,
+  recipeCreateSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from './server/validation.ts';
 import {
   attachLiveWebSockets,
   evaluateNutritionGoal,
@@ -25,7 +63,6 @@ import {
   sanitizeSessionId,
   updateCartQuantity,
   upsertCartItem,
-  validateCheckoutForm,
   type CartItem,
   type OrderRecord,
   type SavedRecipe,
@@ -37,6 +74,10 @@ interface StoreState {
   recipes: Record<string, SavedRecipe[]>;
   orders: Record<string, OrderRecord>;
   ordersBySession: Record<string, string[]>;
+  users: Record<string, StoredUser>;
+  userIdsByEmail: Record<string, string>;
+  passwordResets: Record<string, PasswordResetRecord>;
+  revokedJtis: Record<string, number>;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -58,6 +99,10 @@ function defaultState(): StoreState {
     recipes: {},
     orders: {},
     ordersBySession: {},
+    users: {},
+    userIdsByEmail: {},
+    passwordResets: {},
+    revokedJtis: {},
   };
 }
 
@@ -82,6 +127,19 @@ function readStore(): StoreState {
         parsed.ordersBySession && typeof parsed.ordersBySession === 'object'
           ? parsed.ordersBySession
           : {},
+      users: parsed.users && typeof parsed.users === 'object' ? parsed.users : {},
+      userIdsByEmail:
+        parsed.userIdsByEmail && typeof parsed.userIdsByEmail === 'object'
+          ? parsed.userIdsByEmail
+          : {},
+      passwordResets:
+        parsed.passwordResets && typeof parsed.passwordResets === 'object'
+          ? parsed.passwordResets
+          : {},
+      revokedJtis:
+        parsed.revokedJtis && typeof parsed.revokedJtis === 'object'
+          ? parsed.revokedJtis
+          : {},
     };
   } catch {
     return defaultState();
@@ -90,7 +148,18 @@ function readStore(): StoreState {
 
 function writeStore(state: StoreState): void {
   ensureStoreDir();
-  const tmpFile = path.resolve(DATA_DIR, `store.${Date.now()}.tmp.json`);
+  const now = Date.now();
+  for (const [jti, expMs] of Object.entries(state.revokedJtis)) {
+    if (typeof expMs !== 'number' || expMs <= now) {
+      delete state.revokedJtis[jti];
+    }
+  }
+  for (const [hash, rec] of Object.entries(state.passwordResets)) {
+    if (!rec || typeof rec.expiresAt !== 'number' || rec.expiresAt <= now) {
+      delete state.passwordResets[hash];
+    }
+  }
+  const tmpFile = path.resolve(DATA_DIR, `store.${Date.now()}.${crypto.randomBytes(4).toString('hex')}.tmp.json`);
   if (!tmpFile.startsWith(DATA_DIR + path.sep)) {
     throw new Error('Invalid temp store path.');
   }
@@ -149,16 +218,264 @@ function normalizeCartItem(raw: unknown): CartItem | null {
   };
 }
 
-function getSession(req: Request): string {
+function getGuestSessionId(req: Request): string {
   return sanitizeSessionId(req.headers['x-session-id']);
+}
+
+function resolveAuthenticatedUser(
+  req: Request,
+  store: StoreState,
+): { user: StoredUser; jti: string } | null {
+  const token = extractBearerToken(req.headers.authorization);
+  if (!token) return null;
+  const payload = verifyAuthToken(token);
+  if (!payload) return null;
+  if (store.revokedJtis[payload.jti]) return null;
+  const user = store.users[payload.sub];
+  if (!user) return null;
+  return { user, jti: payload.jti };
+}
+
+function getScopeKey(req: Request, store: StoreState): string {
+  const auth = resolveAuthenticatedUser(req, store);
+  if (auth) {
+    return `user:${auth.user.id}`;
+  }
+  return getGuestSessionId(req);
+}
+
+function mergeGuestSessionIntoUser(
+  store: StoreState,
+  guestSessionId: string,
+  userId: string,
+): void {
+  if (!guestSessionId || guestSessionId === 'guest-default') return;
+  const userScope = `user:${userId}`;
+  if (userScope === guestSessionId) return;
+
+  const guestCart = store.carts[guestSessionId];
+  if (Array.isArray(guestCart) && guestCart.length > 0) {
+    let nextCart = store.carts[userScope] ?? [];
+    for (const item of guestCart) {
+      nextCart = upsertCartItem(nextCart, item);
+    }
+    store.carts[userScope] = nextCart;
+    delete store.carts[guestSessionId];
+  }
+
+  const guestOrderIds = store.ordersBySession[guestSessionId];
+  if (Array.isArray(guestOrderIds) && guestOrderIds.length > 0) {
+    const existingIds = store.ordersBySession[userScope] ?? [];
+    const mergedIds = Array.from(new Set([...guestOrderIds, ...existingIds])).slice(0, 30);
+    store.ordersBySession[userScope] = mergedIds;
+    delete store.ordersBySession[guestSessionId];
+  }
+
+  const guestRecipes = store.recipes[guestSessionId];
+  if (Array.isArray(guestRecipes) && guestRecipes.length > 0) {
+    const existingRecipes = store.recipes[userScope] ?? [];
+    const seen = new Set(existingRecipes.map((r) => r.id));
+    const merged = [
+      ...guestRecipes.filter((r) => !seen.has(r.id)),
+      ...existingRecipes,
+    ].slice(0, 20);
+    store.recipes[userScope] = merged;
+    delete store.recipes[guestSessionId];
+  }
+}
+
+function asyncHandler(
+  fn: (req: Request, res: Response, next: NextFunction) => Promise<void> | void,
+) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
 }
 
 async function startServer(): Promise<void> {
   const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '16mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true, geminiConfigured: hasGeminiKey() });
+  });
+
+  const handleRegister = asyncHandler(async (req: Request, res: Response) => {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json(formatZodError(parsed.error, 'Please check your registration details.'));
+      return;
+    }
+
+    const { fullName, email, password } = parsed.data;
+    const store = readStore();
+    const existingUserId = store.userIdsByEmail[email];
+
+    if (existingUserId && store.users[existingUserId]) {
+      // Constant-work hashing to avoid timing discrepancy before returning generic notice
+      await hashPassword(password);
+      res.status(200).json({ message: GENERIC_ACCOUNT_NOTICE });
+      return;
+    }
+
+    const passwordHash = await hashPassword(password);
+    const nowIso = new Date().toISOString();
+    const user: StoredUser = {
+      id: `usr_${crypto.randomUUID()}`,
+      email,
+      fullName,
+      passwordHash,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    store.users[user.id] = user;
+    store.userIdsByEmail[email] = user.id;
+    mergeGuestSessionIntoUser(store, getGuestSessionId(req), user.id);
+    writeStore(store);
+
+    const token = signAuthToken(user);
+    res.status(201).json({
+      token,
+      user: sanitizeUser(user),
+    });
+  });
+
+  const handleLogin = asyncHandler(async (req: Request, res: Response) => {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json(formatZodError(parsed.error, 'Enter a valid email and password.'));
+      return;
+    }
+
+    const { email, password } = parsed.data;
+    const store = readStore();
+    const userId = store.userIdsByEmail[email];
+    const user = userId ? store.users[userId] : undefined;
+
+    const isPasswordValid = await verifyPassword(password, user?.passwordHash);
+    if (!user || !isPasswordValid) {
+      res.status(401).json({ error: INVALID_CREDENTIALS_MSG });
+      return;
+    }
+
+    mergeGuestSessionIntoUser(store, getGuestSessionId(req), user.id);
+    writeStore(store);
+
+    const token = signAuthToken(user);
+    res.status(200).json({
+      token,
+      user: sanitizeUser(user),
+    });
+  });
+
+  const handleForgotPassword = asyncHandler(async (req: Request, res: Response) => {
+    const parsed = forgotPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json(formatZodError(parsed.error, 'Enter a valid email address.'));
+      return;
+    }
+
+    const { email } = parsed.data;
+    const store = readStore();
+    const userId = store.userIdsByEmail[email];
+    const user = userId ? store.users[userId] : undefined;
+
+    if (user) {
+      const { tokenHash, expiresAt } = generatePasswordResetToken();
+      store.passwordResets[tokenHash] = {
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+      };
+      writeStore(store);
+    }
+
+    res.status(200).json({ message: GENERIC_ACCOUNT_NOTICE });
+  });
+
+  const handleResetPassword = asyncHandler(async (req: Request, res: Response) => {
+    const parsed = resetPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json(
+          formatZodError(
+            parsed.error,
+            'Please provide a valid reset token and strong password.',
+          ),
+        );
+      return;
+    }
+
+    const tokenHash = hashResetToken(parsed.data.token);
+    const store = readStore();
+    const record = store.passwordResets[tokenHash];
+
+    if (!record || record.expiresAt <= Date.now()) {
+      if (record) {
+        delete store.passwordResets[tokenHash];
+        writeStore(store);
+      }
+      res.status(400).json({ error: 'Invalid or expired reset token.' });
+      return;
+    }
+
+    const user = store.users[record.userId];
+    if (!user) {
+      delete store.passwordResets[tokenHash];
+      writeStore(store);
+      res.status(400).json({ error: 'Invalid or expired reset token.' });
+      return;
+    }
+
+    user.passwordHash = await hashPassword(parsed.data.password);
+    user.updatedAt = new Date().toISOString();
+    delete store.passwordResets[tokenHash];
+    writeStore(store);
+
+    res.status(200).json({ message: 'Password updated. You can now sign in.' });
+  });
+
+  app.post('/api/auth/register', registerRateLimiter, handleRegister);
+  app.post('/api/auth/login', loginRateLimiter, handleLogin);
+  app.post('/api/auth/forgot-password', forgotPasswordRateLimiter, handleForgotPassword);
+  app.post('/api/auth/reset-password', resetPasswordRateLimiter, handleResetPassword);
+
+  // Direct route aliases mounted with identical rate limiters and handlers
+  app.post('/register', registerRateLimiter, handleRegister);
+  app.post('/login', loginRateLimiter, handleLogin);
+  app.post('/forgot-password', forgotPasswordRateLimiter, handleForgotPassword);
+
+  app.get('/api/auth/me', (req: Request, res: Response) => {
+    const store = readStore();
+    const auth = resolveAuthenticatedUser(req, store);
+    if (!auth) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    res.json({ user: sanitizeUser(auth.user) });
+  });
+
+  app.post('/api/auth/logout', (req: Request, res: Response) => {
+    const token = extractBearerToken(req.headers.authorization);
+    if (token) {
+      const payload = verifyAuthToken(token);
+      if (payload) {
+        const store = readStore();
+        store.revokedJtis[payload.jti] = payload.exp * 1000;
+        writeStore(store);
+      }
+    }
+    res.json({ ok: true });
   });
 
   app.get('/api/media-manifest', (_req: Request, res: Response) => {
@@ -277,27 +594,26 @@ async function startServer(): Promise<void> {
   });
 
   app.get('/api/cart', (req: Request, res: Response) => {
-    const session = getSession(req);
     const store = readStore();
-    const items = store.carts[session] ?? [];
+    const scope = getScopeKey(req, store);
+    const items = store.carts[scope] ?? [];
     const subtotal = calculateSubtotal(items);
     const shippingFee = calculateShipping(subtotal);
     res.json({ items, subtotal, shippingFee, total: subtotal + shippingFee });
   });
 
   app.put('/api/cart', (req: Request, res: Response) => {
-    const session = getSession(req);
-    const rawItems = Array.isArray(req.body?.items) ? req.body.items : null;
-    if (!rawItems) {
-      res.status(400).json({ error: 'Expected items array.' });
+    const parsed = cartSyncSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error, 'Invalid cart payload.'));
       return;
     }
-    const items = rawItems
-      .slice(0, 50)
+    const store = readStore();
+    const scope = getScopeKey(req, store);
+    const items = parsed.data.items
       .map(normalizeCartItem)
       .filter((i: CartItem | null): i is CartItem => Boolean(i));
-    const store = readStore();
-    store.carts[session] = items;
+    store.carts[scope] = items;
     writeStore(store);
     const subtotal = calculateSubtotal(items);
     const shippingFee = calculateShipping(subtotal);
@@ -305,15 +621,20 @@ async function startServer(): Promise<void> {
   });
 
   app.post('/api/cart/items', (req: Request, res: Response) => {
-    const session = getSession(req);
-    const item = normalizeCartItem(req.body);
+    const parsed = cartItemPayloadSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error, 'Invalid cart item payload.'));
+      return;
+    }
+    const item = normalizeCartItem(parsed.data);
     if (!item) {
       res.status(400).json({ error: 'Invalid cart item payload.' });
       return;
     }
     const store = readStore();
-    const next = upsertCartItem(store.carts[session] ?? [], item);
-    store.carts[session] = next;
+    const scope = getScopeKey(req, store);
+    const next = upsertCartItem(store.carts[scope] ?? [], item);
+    store.carts[scope] = next;
     writeStore(store);
     const subtotal = calculateSubtotal(next);
     const shippingFee = calculateShipping(subtotal);
@@ -326,20 +647,21 @@ async function startServer(): Promise<void> {
   });
 
   app.patch('/api/cart/items/:id', (req: Request, res: Response) => {
-    const session = getSession(req);
     const itemId = String(req.params.id ?? '').trim();
-    const delta = Number(req.body?.delta);
-    if (!itemId || !Number.isFinite(delta) || Math.abs(delta) > 99) {
+    const parsed = cartPatchSchema.safeParse(req.body);
+    if (!itemId || !parsed.success) {
       res.status(400).json({ error: 'Invalid quantity update.' });
       return;
     }
+    const delta = parsed.data.delta;
     const store = readStore();
-    const current = store.carts[session] ?? [];
+    const scope = getScopeKey(req, store);
+    const current = store.carts[scope] ?? [];
     const next =
       delta === 0
         ? removeCartItem(current, itemId)
-        : updateCartQuantity(current, itemId, Math.trunc(delta));
-    store.carts[session] = next;
+        : updateCartQuantity(current, itemId, delta);
+    store.carts[scope] = next;
     writeStore(store);
     const subtotal = calculateSubtotal(next);
     const shippingFee = calculateShipping(subtotal);
@@ -347,61 +669,56 @@ async function startServer(): Promise<void> {
   });
 
   app.delete('/api/cart', (req: Request, res: Response) => {
-    const session = getSession(req);
     const store = readStore();
-    store.carts[session] = [];
+    const scope = getScopeKey(req, store);
+    store.carts[scope] = [];
     writeStore(store);
     res.json({ items: [], subtotal: 0, shippingFee: 0, total: 0 });
   });
 
   app.get('/api/recipes', (req: Request, res: Response) => {
-    const session = getSession(req);
     const store = readStore();
-    res.json({ recipes: store.recipes[session] ?? [] });
+    const scope = getScopeKey(req, store);
+    res.json({ recipes: store.recipes[scope] ?? [] });
   });
 
   app.post('/api/recipes', (req: Request, res: Response) => {
-    const session = getSession(req);
-    const rawLayers = Array.isArray(req.body?.layers) ? req.body.layers : [];
-    const validLayers = rawLayers
-      .map((l: unknown) =>
-        typeof l === 'string' ? builderStepByName.get(l) : undefined,
-      )
-      .filter(
-        (l: (typeof BUILDER_STEPS)[number] | undefined): l is (typeof BUILDER_STEPS)[number] =>
-          Boolean(l),
-      );
+    const parsed = recipeCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json(formatZodError(parsed.error, 'Select at least one valid parfait layer.'));
+      return;
+    }
+    const validLayers = parsed.data.layers
+      .map((l) => builderStepByName.get(l))
+      .filter((l): l is (typeof BUILDER_STEPS)[number] => Boolean(l));
 
     if (validLayers.length === 0) {
       res.status(400).json({ error: 'Select at least one valid parfait layer.' });
       return;
     }
-    const title =
-      typeof req.body?.title === 'string' && req.body.title.trim().length > 0
-        ? req.body.title.trim().slice(0, 80)
-        : 'Custom Protein Parfait';
+    const title = parsed.data.title || 'Custom Protein Parfait';
     const recipe: SavedRecipe = {
       id: `rcp_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       title,
-      kind: req.body?.kind === 'shake' ? 'shake' : 'parfait',
-      layers: validLayers.map((l: (typeof BUILDER_STEPS)[number]) => l.name),
-      totalPrice: validLayers.reduce(
-        (sum: number, l: (typeof BUILDER_STEPS)[number]) => sum + l.price,
-        0,
-      ),
+      kind: parsed.data.kind === 'shake' ? 'shake' : 'parfait',
+      layers: validLayers.map((l) => l.name),
+      totalPrice: validLayers.reduce((sum, l) => sum + l.price, 0),
       createdAt: new Date().toISOString(),
     };
     const store = readStore();
-    const list = store.recipes[session] ?? [];
-    store.recipes[session] = [recipe, ...list].slice(0, 20);
+    const scope = getScopeKey(req, store);
+    const list = store.recipes[scope] ?? [];
+    store.recipes[scope] = [recipe, ...list].slice(0, 20);
     writeStore(store);
     res.status(201).json({ recipe });
   });
 
   app.get('/api/orders', (req: Request, res: Response) => {
-    const session = getSession(req);
     const store = readStore();
-    const ids = store.ordersBySession[session] ?? [];
+    const scope = getScopeKey(req, store);
+    const ids = store.ordersBySession[scope] ?? [];
     const orders = ids
       .map((id) => store.orders[id])
       .filter((o): o is OrderRecord => Boolean(o));
@@ -409,71 +726,51 @@ async function startServer(): Promise<void> {
   });
 
   app.post('/api/orders', (req: Request, res: Response) => {
-    const session = getSession(req);
-    const source = req.body?.source === 'builder' ? 'builder' : 'cart';
-    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
-    const normalizedItems = rawItems
-      .slice(0, 50)
+    const parsed = orderSubmissionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json(formatZodError(parsed.error, 'Please check your delivery details.'));
+      return;
+    }
+
+    const { source, items, customer: validatedCustomer, customRecipe: rawRecipe, clearCart } =
+      parsed.data;
+
+    const normalizedItems = items
       .map(normalizeCartItem)
       .filter((i: CartItem | null): i is CartItem => Boolean(i));
 
     if (normalizedItems.length === 0) {
-      res.status(400).json({ error: 'Your order must include at least one item.' });
+      res.status(400).json({ error: 'Your order must include at least one valid item.' });
       return;
     }
 
-    let customer = {
-      fullName: 'Parfait Bar Guest',
-      phone: '9999999999',
-      address: 'In-Studio Counter Pickup',
-      postalCode: '411001',
-      paymentMethod: 'COD' as 'COD' | 'UPI',
-    };
+    const customer =
+      source === 'builder'
+        ? {
+            fullName: 'Parfait Bar Guest',
+            phone: '9999999999',
+            address: 'In-Studio Counter Pickup',
+            postalCode: '411001',
+            paymentMethod: 'COD' as const,
+          }
+        : validatedCustomer!;
 
-    if (source !== 'builder') {
-      const formInput = {
-        fullName: String(req.body?.customer?.fullName ?? ''),
-        phone: String(req.body?.customer?.phone ?? ''),
-        address: String(req.body?.customer?.address ?? ''),
-        postalCode: String(req.body?.customer?.postalCode ?? ''),
-        paymentMethod:
-          req.body?.customer?.paymentMethod === 'UPI'
-            ? ('UPI' as const)
-            : ('COD' as const),
-      };
-      const validation = validateCheckoutForm(formInput);
-      if (!validation.valid) {
-        res.status(400).json({
-          error: 'Please check your delivery details.',
-          fieldErrors: validation.errors,
-        });
-        return;
-      }
-      customer = {
-        fullName: formInput.fullName.trim().slice(0, 100),
-        phone: formInput.phone.replace(/\D/g, '').slice(0, 13),
-        address: formInput.address.trim().slice(0, 240),
-        postalCode: formInput.postalCode.replace(/\D/g, '').slice(0, 6),
-        paymentMethod: formInput.paymentMethod,
-      };
-    }
-
-    const customRecipe = Array.isArray(req.body?.customRecipe)
-      ? req.body.customRecipe
-          .map((l: unknown) =>
-            typeof l === 'string' ? builderStepByName.get(l)?.name : undefined,
-          )
-          .filter((name: string | undefined): name is string => Boolean(name))
+    const customRecipe = rawRecipe
+      ? rawRecipe
+          .map((l) => builderStepByName.get(l)?.name)
+          .filter((name): name is string => Boolean(name))
       : undefined;
 
     const store = readStore();
+    const scope = getScopeKey(req, store);
     const orderNumber = generateOrderNumber(store.sequence);
     const plainId = orderNumber.replace('#', '');
     store.sequence += 1;
 
     const subtotal = calculateSubtotal(normalizedItems);
-    const shippingFee =
-      source === 'builder' ? 0 : calculateShipping(subtotal);
+    const shippingFee = source === 'builder' ? 0 : calculateShipping(subtotal);
     const total = subtotal + shippingFee;
 
     const order: OrderRecord = {
@@ -489,11 +786,11 @@ async function startServer(): Promise<void> {
     };
 
     store.orders[plainId] = order;
-    const prevOrders = store.ordersBySession[session] ?? [];
-    store.ordersBySession[session] = [plainId, ...prevOrders].slice(0, 30);
+    const prevOrders = store.ordersBySession[scope] ?? [];
+    store.ordersBySession[scope] = [plainId, ...prevOrders].slice(0, 30);
 
-    if (req.body?.clearCart) {
-      store.carts[session] = [];
+    if (clearCart) {
+      store.carts[scope] = [];
     }
 
     if (customRecipe && customRecipe.length > 0) {
@@ -505,8 +802,8 @@ async function startServer(): Promise<void> {
         totalPrice: subtotal,
         createdAt: order.createdAt,
       };
-      const prevRecipes = store.recipes[session] ?? [];
-      store.recipes[session] = [savedRecipe, ...prevRecipes].slice(0, 20);
+      const prevRecipes = store.recipes[scope] ?? [];
+      store.recipes[scope] = [savedRecipe, ...prevRecipes].slice(0, 20);
     }
 
     writeStore(store);
@@ -525,13 +822,32 @@ async function startServer(): Promise<void> {
       res.status(404).json({ error: 'Order not found.' });
       return;
     }
-    const session = getSession(req);
-    const allowed = (store.ordersBySession[session] ?? []).includes(rawId);
+    const scope = getScopeKey(req, store);
+    const allowed = (store.ordersBySession[scope] ?? []).includes(rawId);
     if (!allowed) {
       res.status(404).json({ error: 'Order not found.' });
       return;
     }
     res.json({ order });
+  });
+
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'Not found.' });
+  });
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (res.headersSent) return;
+    if (
+      err &&
+      typeof err === 'object' &&
+      'type' in err &&
+      (err as { type?: unknown }).type === 'entity.parse.failed'
+    ) {
+      res.status(400).json({ error: 'Invalid request payload.' });
+      return;
+    }
+    console.error('Unhandled API error');
+    res.status(500).json({ error: GENERIC_SERVER_ERROR_MSG });
   });
 
   const publicDir = path.resolve(process.cwd(), 'public');

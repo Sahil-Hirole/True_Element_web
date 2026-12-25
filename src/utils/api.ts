@@ -16,6 +16,31 @@ const CART_KEY = 'te_cart_v1';
 const ORDERS_KEY = 'te_orders_v1';
 const RECIPES_KEY = 'te_recipes_v1';
 
+export interface PublicUser {
+  id: string;
+  email: string;
+  fullName: string;
+  createdAt: string;
+}
+
+export interface AuthActionResponse {
+  user?: PublicUser;
+  message?: string;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+// Held strictly in JS memory per security policy (never persisted to localStorage/sessionStorage)
+let inMemoryAuthToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  inMemoryAuthToken = token && token.trim().length > 0 ? token.trim() : null;
+}
+
+export function hasAuthToken(): boolean {
+  return inMemoryAuthToken !== null;
+}
+
 export function getSessionId(): string {
   try {
     let existing = window.localStorage.getItem(SESSION_KEY);
@@ -31,10 +56,14 @@ export function getSessionId(): string {
 }
 
 function headers(): Record<string, string> {
-  return {
+  const base: Record<string, string> = {
     'Content-Type': 'application/json',
     'x-session-id': getSessionId(),
   };
+  if (inMemoryAuthToken) {
+    base.Authorization = `Bearer ${inMemoryAuthToken}`;
+  }
+  return base;
 }
 
 export function readLocalCart(): CartItem[] {
@@ -334,4 +363,143 @@ export async function transcribeUploadedAudio(payload: {
   }
   return { transcript: data.transcript };
 }
+
+async function safeParseJson<T>(res: Response): Promise<T | null> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function registerAccount(payload: {
+  fullName: string;
+  email: string;
+  password: string;
+}): Promise<AuthActionResponse> {
+  const res = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify(payload),
+  });
+  const data = await safeParseJson<{
+    token?: string;
+    user?: PublicUser;
+    message?: string;
+    error?: string;
+    fieldErrors?: Record<string, string>;
+  }>(res);
+  if (res.ok && data?.token && data.user) {
+    setAuthToken(data.token);
+    return { user: data.user };
+  }
+  if (res.ok && data?.message) {
+    return { message: data.message };
+  }
+  return {
+    error: data?.error || 'Please check your registration details.',
+    fieldErrors: data?.fieldErrors,
+  };
+}
+
+export async function loginAccount(payload: {
+  email: string;
+  password: string;
+}): Promise<AuthActionResponse> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify(payload),
+  });
+  const data = await safeParseJson<{
+    token?: string;
+    user?: PublicUser;
+    error?: string;
+    fieldErrors?: Record<string, string>;
+  }>(res);
+  if (res.ok && data?.token && data.user) {
+    setAuthToken(data.token);
+    return { user: data.user };
+  }
+  return {
+    error: data?.error || 'Invalid email or password.',
+    fieldErrors: data?.fieldErrors,
+  };
+}
+
+export async function forgotPassword(payload: {
+  email: string;
+}): Promise<AuthActionResponse> {
+  const res = await fetch('/api/auth/forgot-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await safeParseJson<{
+    message?: string;
+    error?: string;
+    fieldErrors?: Record<string, string>;
+  }>(res);
+  if (res.ok && data?.message) {
+    return { message: data.message };
+  }
+  return {
+    error: data?.error || 'Enter a valid email address.',
+    fieldErrors: data?.fieldErrors,
+  };
+}
+
+export async function resetPassword(payload: {
+  token: string;
+  password: string;
+}): Promise<AuthActionResponse> {
+  const res = await fetch('/api/auth/reset-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await safeParseJson<{
+    message?: string;
+    error?: string;
+    fieldErrors?: Record<string, string>;
+  }>(res);
+  if (res.ok && data?.message) {
+    return { message: data.message };
+  }
+  return {
+    error: data?.error || 'Unable to reset password.',
+    fieldErrors: data?.fieldErrors,
+  };
+}
+
+export async function fetchCurrentUser(): Promise<PublicUser | null> {
+  if (!inMemoryAuthToken) return null;
+  try {
+    const res = await fetch('/api/auth/me', { headers: headers() });
+    if (!res.ok) {
+      setAuthToken(null);
+      return null;
+    }
+    const data = await safeParseJson<{ user?: PublicUser }>(res);
+    return data?.user ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function logoutAccount(): Promise<void> {
+  try {
+    if (inMemoryAuthToken) {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: headers(),
+      });
+    }
+  } catch {
+    // Ignore network errors on logout cleanup
+  } finally {
+    setAuthToken(null);
+  }
+}
+
 
