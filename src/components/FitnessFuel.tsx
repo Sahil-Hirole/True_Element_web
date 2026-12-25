@@ -46,7 +46,7 @@ export function FitnessFuel({
         <p className="mt-4">{GOALS[goal].tip}</p>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {picks.map((p) => {
-            const hasPhoto = manifest.photos.has(p.id);
+            const hasPhoto = Boolean(p.imageUrl) || manifest.photos.has(p.id);
             const hasPrice = typeof p.price === 'number';
             return (
               <article
@@ -59,7 +59,7 @@ export function FitnessFuel({
                   className="flex flex-1 flex-col text-left cursor-pointer"
                 >
                   {hasPhoto && (
-                    <div className="aspect-[4/3] w-full border-b border-[#1e1619]/10">
+                    <div className="aspect-[4/3] w-full border-b border-[#1e1619]/10 bg-[#faf7f4]">
                       <ProductArtwork product={p} hasPhoto={hasPhoto} />
                     </div>
                   )}

@@ -125,15 +125,22 @@ export function CartDrawer({
               {items.map((item) => (
                 <li key={item.id} className="flex gap-3.5 py-4">
                   <div
-                    className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl border border-[#1e1619]/8 flex items-center justify-center"
-                    style={{ backgroundColor: item.accentHex ? `${item.accentHex}18` : '#efeae5' }}
+                    className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-xl border border-[#1e1619]/8 flex items-center justify-center bg-white"
                   >
                     {item.imageUrl ? (
                       <img
                         src={item.imageUrl}
                         alt={item.name}
                         referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (target.dataset.fallbackApplied) return;
+                          target.dataset.fallbackApplied = '1';
+                          target.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+                            `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><rect width="80" height="80" fill="#faf7f4"/><circle cx="40" cy="40" r="14" fill="${item.accentHex ?? '#a83a5a'}"/></svg>`,
+                          )}`;
+                        }}
+                        className="h-full w-full object-contain p-1"
                       />
                     ) : (
                       <span

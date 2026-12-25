@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { Product } from '../data/catalog.ts';
+import {
+  buildProductPlaceholderSvg,
+  resolveProductImageSrc,
+} from '../utils/productFallback.ts';
 
 interface ProductArtworkProps {
   product: Product;
@@ -18,17 +22,24 @@ export function ProductArtwork({
 
   useEffect(() => {
     setImgError(false);
-  }, [product.id, hasPhoto]);
+  }, [product.id, product.imageUrl, hasPhoto]);
 
-  if (hasPhoto && !imgError) {
+  const resolvedSrc = resolveProductImageSrc(product, hasPhoto);
+  if (resolvedSrc) {
+    const activeSrc = imgError
+      ? buildProductPlaceholderSvg(product.shortName, product.packSize, product.accentHex)
+      : resolvedSrc;
+
     return (
-      <div className={`relative h-full w-full overflow-hidden bg-white ${className}`}>
+      <div className={`relative h-full w-full overflow-hidden bg-[#faf7f4] ${className}`}>
         <img
-          src={`/products/${product.id}.jpg`}
+          src={activeSrc}
           alt={product.name}
           loading="lazy"
-          onError={() => setImgError(true)}
-          className="h-full w-full object-contain p-3 transition-transform duration-500 group-hover:scale-[1.03]"
+          onError={() => {
+            if (!imgError) setImgError(true);
+          }}
+          className="h-full w-full object-contain p-4 transition-transform duration-500 group-hover:scale-[1.03]"
         />
       </div>
     );
@@ -49,7 +60,7 @@ export function ProductArtwork({
         {product.shortName}
       </p>
       <p className="font-mono-tech mt-1 text-[11px] text-[#1e1619]/55">
-        public/products/{product.id}.jpg
+        public/images/products/{product.id}.jpg
       </p>
     </div>
   );

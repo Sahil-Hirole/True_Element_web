@@ -211,7 +211,7 @@ export function ProductCatalog({
           >
             {displayedProducts.map((product) => {
               const isAdded = recentlyAddedId === product.id;
-              const hasPhoto = manifest.photos.has(product.id);
+              const hasPhoto = Boolean(product.imageUrl) || manifest.photos.has(product.id);
               const hasPrice = typeof product.price === 'number';
 
               return (
@@ -227,9 +227,9 @@ export function ProductCatalog({
                     data-testid={`open-product-${product.id}`}
                     className="flex flex-1 flex-col text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--te-berry)]"
                   >
-                    {/* 1. Real front photo (only if file exists) */}
+                    {/* 1. Real front photo */}
                     {hasPhoto && (
-                      <div className="aspect-[4/3] w-full overflow-hidden border-b border-[var(--te-border)] bg-white">
+                      <div className="aspect-[4/3] w-full overflow-hidden border-b border-[var(--te-border)] bg-[#faf7f4]">
                         <ProductArtwork product={product} hasPhoto={hasPhoto} />
                       </div>
                     )}

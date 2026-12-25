@@ -10,7 +10,7 @@ export default function BottomImageTrail() {
     <section
       id="trail"
       aria-label="Interactive fuel trail"
-      className="relative z-0 w-full border-t border-[var(--te-border)] px-4 py-12"
+      className="relative z-0 w-full overflow-hidden border-t border-[var(--te-border)] px-4 py-12"
       style={{ backgroundColor: 'var(--te-alt-section)', color: 'var(--te-ink)' }}
     >
       <div className="mx-auto max-w-6xl">
@@ -47,8 +47,8 @@ export default function BottomImageTrail() {
             size={190}
             aspectRatio={1.1}
             radius={15}
-            threshold={80}
-            lifetime={0.4}
+            threshold={65}
+            lifetime={0.65}
             appearScale={0}
             zoom={2.4}
             flash={0.6}

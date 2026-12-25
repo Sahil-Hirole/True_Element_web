@@ -141,9 +141,9 @@ export default function App() {
           subtitle: `${product.packSize}${product.proteinPer100g ? ` · ${product.proteinPer100g}` : ''}`,
           unitPrice,
           quantity,
-          imageUrl: manifest.photos.has(product.id)
-            ? `/products/${product.id}.jpg`
-            : undefined,
+          imageUrl:
+            product.imageUrl ??
+            (manifest.photos.has(product.id) ? `/products/${product.id}.jpg` : undefined),
           accentHex: product.accentHex,
           kind: 'product',
           officialUrl: product.officialUrl,
@@ -183,9 +183,9 @@ export default function App() {
             subtitle: `${product.packSize}${product.proteinPer100g ? ` · ${product.proteinPer100g}` : ''}`,
             unitPrice: product.price,
             quantity: 1,
-            imageUrl: manifest.photos.has(product.id)
-              ? `/products/${product.id}.jpg`
-              : undefined,
+            imageUrl:
+              product.imageUrl ??
+              (manifest.photos.has(product.id) ? `/products/${product.id}.jpg` : undefined),
             accentHex: product.accentHex,
             kind: 'product',
             officialUrl: product.officialUrl,

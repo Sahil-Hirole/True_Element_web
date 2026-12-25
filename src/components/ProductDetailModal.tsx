@@ -3,6 +3,10 @@ import { ExternalLink, Pause, Play, Plus, X } from 'lucide-react';
 import type { Product } from '../data/catalog.ts';
 import type { MediaManifest } from '../utils/mediaStatus.ts';
 import { formatINR } from '../utils/storeLogic.ts';
+import {
+  buildProductPlaceholderSvg,
+  resolveProductImageSrc,
+} from '../utils/productFallback.ts';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -40,7 +44,8 @@ export function ProductDetailModal({
 
   if (!product) return null;
 
-  const hasFront = manifest.photos.has(product.id) && !frontError;
+  const frontSrc = resolveProductImageSrc(product, manifest.photos.has(product.id));
+  const hasFront = Boolean(frontSrc);
   const hasBack = manifest.backPhotos.has(product.id) && !backError;
   const hasVideo = manifest.videos.has(product.id) && !videoError;
   const hasPrice = typeof product.price === 'number';
@@ -91,16 +96,22 @@ export function ProductDetailModal({
         {/* Uploaded Front, Back & Video Media (rendered ONLY when real files exist) */}
         {(hasFront || hasBack || hasVideo) && (
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {hasFront && (
-              <div className="overflow-hidden rounded-2xl border border-[#1e1619]/10 bg-white">
-                <p className="font-mono-tech border-b border-[#1e1619]/10 px-3 py-1.5 text-[10.5px] uppercase tracking-[0.08em] text-[#1e1619]/65">
+            {hasFront && frontSrc && (
+              <div className="overflow-hidden rounded-2xl border border-[#1e1619]/10 bg-[#faf7f4]">
+                <p className="font-mono-tech border-b border-[#1e1619]/10 bg-white px-3 py-1.5 text-[10.5px] uppercase tracking-[0.08em] text-[#1e1619]/65">
                   Front of Pack
                 </p>
                 <img
-                  src={`/products/${product.id}.jpg`}
+                  src={
+                    frontError
+                      ? buildProductPlaceholderSvg(product.shortName, product.packSize, product.accentHex)
+                      : frontSrc
+                  }
                   alt={`${product.name} front pack`}
-                  onError={() => setFrontError(true)}
-                  className="aspect-square w-full object-contain p-2"
+                  onError={() => {
+                    if (!frontError) setFrontError(true);
+                  }}
+                  className="aspect-square w-full object-contain p-4"
                 />
               </div>
             )}
@@ -123,7 +134,7 @@ export function ProductDetailModal({
               <div className={`relative overflow-hidden rounded-2xl border border-[#1e1619]/10 bg-[#edd3d7] ${hasFront && hasBack ? 'sm:col-span-2' : ''}`}>
                 <video
                   src={`/videos/${product.id}.mp4`}
-                  poster={hasFront ? `/products/${product.id}.jpg` : undefined}
+                  poster={hasFront && !frontError ? frontSrc : undefined}
                   muted
                   loop
                   playsInline
