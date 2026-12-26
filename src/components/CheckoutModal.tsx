@@ -9,7 +9,11 @@ import {
   type CheckoutFormInput,
   type OrderRecord,
 } from '../utils/storeLogic.ts';
-import { placeOrder } from '../utils/api.ts';
+import {
+  isExternalBackendConfigured,
+  placeOrder,
+  submitPayment,
+} from '../services/api.ts';
 
 interface CheckoutModalProps {
   open: boolean;
@@ -37,6 +41,7 @@ export function CheckoutModal({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<OrderRecord | null>(null);
+  const [paymentNote, setPaymentNote] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -46,6 +51,7 @@ export function CheckoutModal({
 
   const handleClose = () => {
     setConfirmedOrder(null);
+    setPaymentNote(null);
     setSubmitError(null);
     setErrors({});
     onClose();
@@ -82,6 +88,25 @@ export function CheckoutModal({
         }
         setSubmitError(result.error || 'Unable to place your order.');
         return;
+      }
+
+      if (form.paymentMethod === 'UPI' || isExternalBackendConfigured()) {
+        const payRes = await submitPayment({
+          orderNumber: result.order.orderNumber,
+          amount: result.order.total,
+          method: form.paymentMethod,
+          customer: {
+            fullName: result.order.customer.fullName,
+            phone: result.order.customer.phone,
+            postalCode: result.order.customer.postalCode,
+          },
+        });
+        if (payRes.paymentId || payRes.status) {
+          setPaymentNote(
+            payRes.message ||
+              `Payment ${payRes.status ?? 'initiated'}${payRes.paymentId ? ` (${payRes.paymentId})` : ''}.`,
+          );
+        }
       }
 
       setConfirmedOrder(result.order);
@@ -140,6 +165,11 @@ export function CheckoutModal({
                 <p className="mt-0.5 text-[13px] text-[#1e1619]/75">
                   Delivering to {confirmedOrder.customer.fullName}, PIN {confirmedOrder.customer.postalCode} ({confirmedOrder.customer.paymentMethod}).
                 </p>
+                {paymentNote && (
+                  <p className="mt-1 text-[12px] font-medium text-[#2c6b48]">
+                    {paymentNote}
+                  </p>
+                )}
               </div>
             </div>
 

@@ -32,7 +32,7 @@ import {
   type TextureStyleId,
 } from '../utils/shakeRecipes.ts';
 import { buildParfaitReceipt, formatINR } from '../utils/storeLogic.ts';
-import { placeOrder } from '../utils/api.ts';
+import { placeOrder } from '../services/api.ts';
 import { BrandLogo } from './BrandLogo.tsx';
 
 interface ShakeBuilderProps {

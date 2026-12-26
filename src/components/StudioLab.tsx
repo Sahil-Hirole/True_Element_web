@@ -16,9 +16,10 @@ import {
   Volume2,
 } from 'lucide-react';
 import {
+  buildWsUrl,
   generateSvgLayers,
   transcribeUploadedAudio,
-} from '../utils/api.ts';
+} from '../services/api.ts';
 import {
   STARTER_PACKAGING_SVG,
   base64PcmToFloat32,
@@ -313,10 +314,11 @@ export function StudioLab() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       translateStreamRef.current = stream;
 
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${proto}//${window.location.host}/ws/translate?target=${encodeURIComponent(
-        targetLang,
-      )}&voice=${encodeURIComponent(voicePreset)}`;
+      const wsUrl = buildWsUrl(
+        `/ws/translate?target=${encodeURIComponent(targetLang)}&voice=${encodeURIComponent(
+          voicePreset,
+        )}`,
+      );
       const ws = new WebSocket(wsUrl);
       translateWsRef.current = ws;
 
@@ -408,8 +410,7 @@ export function StudioLab() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       transcribeStreamRef.current = stream;
 
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${proto}//${window.location.host}/ws/transcribe`);
+      const ws = new WebSocket(buildWsUrl('/ws/transcribe'));
       transcribeWsRef.current = ws;
 
       const micCtx = new AudioContext();

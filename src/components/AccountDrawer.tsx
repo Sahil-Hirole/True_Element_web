@@ -13,7 +13,7 @@ import {
   registerAccount,
   resetPassword,
   type PublicUser,
-} from '../utils/api.ts';
+} from '../services/api.ts';
 
 interface AccountDrawerProps {
   open: boolean;

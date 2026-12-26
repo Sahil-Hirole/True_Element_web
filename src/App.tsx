@@ -21,12 +21,14 @@ import {
 } from './utils/themeConfig.ts';
 import {
   fetchCart,
+  fetchCurrentUser,
   fetchOrders,
   fetchProducts,
   fetchRecipes,
+  isExternalBackendConfigured,
   syncCart,
   type PublicUser,
-} from './utils/api.ts';
+} from './services/api.ts';
 import { useMediaManifest } from './utils/mediaStatus.ts';
 import { HeroSlider } from './components/HeroSlider.tsx';
 import { ShakeBuilder } from './components/ShakeBuilder.tsx';
@@ -98,9 +100,14 @@ export default function App() {
     [showToast],
   );
 
-  // Hydrate cart, orders, and saved recipes from Express API (with localStorage fallback)
+  // Hydrate auth (when cookie session exists on external backend), cart, orders, and saved recipes
   useEffect(() => {
     let mounted = true;
+    if (isExternalBackendConfigured()) {
+      fetchCurrentUser().then((user) => {
+        if (mounted && user) setAuthUser(user);
+      });
+    }
     fetchCart().then((items) => {
       if (mounted) setCart(items);
     });

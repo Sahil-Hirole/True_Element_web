@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { fetchMediaManifest } from '../services/api.ts';
 
 export interface MediaManifest {
   loaded: boolean;
@@ -44,9 +45,8 @@ export function useMediaManifest(): MediaManifest {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/media-manifest')
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('No manifest'))))
-      .then((data: { products?: string[]; videos?: string[] }) => {
+    fetchMediaManifest()
+      .then((data) => {
         if (active) {
           setManifest(parseMediaManifestFiles(data));
         }

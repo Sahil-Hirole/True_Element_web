@@ -40,7 +40,14 @@ export interface AuthTokenPayload {
   exp: number;
 }
 
-const DUMMY_BCRYPT_HASH = bcrypt.hashSync('TrueElementsDummyCompare#2026', BCRYPT_COST);
+let dummyBcryptHashPromise: Promise<string> | null = null;
+
+function getDummyBcryptHash(): Promise<string> {
+  if (!dummyBcryptHashPromise) {
+    dummyBcryptHashPromise = bcrypt.hash('TrueElementsDummyCompare#2026', BCRYPT_COST);
+  }
+  return dummyBcryptHashPromise;
+}
 
 let cachedFallbackSecret: string | null = null;
 
@@ -71,7 +78,7 @@ export async function verifyPassword(
   const targetHash =
     typeof passwordHash === 'string' && passwordHash.startsWith('$2')
       ? passwordHash
-      : DUMMY_BCRYPT_HASH;
+      : await getDummyBcryptHash();
   const matched = await bcrypt.compare(password, targetHash);
   return Boolean(passwordHash && matched);
 }
